@@ -13,8 +13,8 @@ const root = join(import.meta.dirname, '..');
 
 // Format wie `supabase status -o env`: Werte in doppelten Anführungszeichen (Schlüssel sind Dummys).
 const STATUS = `ANON_KEY="eyJdummy.anon.key"
-API_URL="http://127.0.0.1:55421"
-DB_URL="postgresql://postgres:postgres@127.0.0.1:55422/postgres"
+API_URL="http://127.0.0.1:55431"
+DB_URL="postgresql://postgres:postgres@127.0.0.1:55432/postgres"
 PUBLISHABLE_KEY="sb_publishable_dummy"
 SECRET_KEY="sb_secret_dummy"
 JWT_SECRET="super-secret"
@@ -23,10 +23,10 @@ JWT_SECRET="super-secret"
 describe('parseStatusEnv', () => {
   it('liest KEY="Wert" und entfernt die Anführungszeichen', () => {
     const status = parseStatusEnv(STATUS);
-    expect(status.API_URL).toBe('http://127.0.0.1:55421');
+    expect(status.API_URL).toBe('http://127.0.0.1:55431');
     expect(status.PUBLISHABLE_KEY).toBe('sb_publishable_dummy');
     expect(status.SECRET_KEY).toBe('sb_secret_dummy');
-    expect(status.DB_URL).toBe('postgresql://postgres:postgres@127.0.0.1:55422/postgres');
+    expect(status.DB_URL).toBe('postgresql://postgres:postgres@127.0.0.1:55432/postgres');
   });
 
   it('kommt mit unquotierten Werten, Leerzeilen, Kommentaren und CRLF zurecht', () => {
@@ -43,9 +43,9 @@ describe('buildEnvLocal', () => {
 
   it('enthält die fünf Variablen für API und Web mit den Werten aus dem Status', () => {
     // Zeilenweise: `VITE_…`-Zeilen dürfen die unpräfixierten nicht miterfüllen.
-    expect(lines).toContain('SUPABASE_URL=http://127.0.0.1:55421');
+    expect(lines).toContain('SUPABASE_URL=http://127.0.0.1:55431');
     expect(lines).toContain('SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
-    expect(lines).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421');
+    expect(lines).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55431');
     expect(lines).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
     expect(lines).toContain('AI_PROVIDER=mock');
   });
@@ -62,8 +62,8 @@ describe('buildEnvLocal', () => {
     expect(next).toContain('ANTHROPIC_API_KEY=sk-dummy');
     expect(next).toContain('AI_PROVIDER=claude');
     expect(next).not.toContain('AI_PROVIDER=mock');
-    expect(next).toContain('SUPABASE_URL=http://127.0.0.1:55421');
-    expect(next).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421');
+    expect(next).toContain('SUPABASE_URL=http://127.0.0.1:55431');
+    expect(next).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55431');
     expect(next).not.toContain('SUPABASE_URL=http://alt');
     expect(next.filter((l) => l.startsWith('SUPABASE_URL='))).toHaveLength(1);
   });

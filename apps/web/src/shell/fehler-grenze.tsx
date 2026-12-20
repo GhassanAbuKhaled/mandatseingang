@@ -4,7 +4,7 @@ import { Component, type ReactNode } from 'react';
 export function FehlerAnzeige() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-3 px-6 py-16 text-ink">
-      <title>Fehler – Prototyp-Starter</title>
+      <title>Fehler – Mandatseingang</title>
       <h1 className="m-0 text-[28px] font-heading tracking-[-0.02em]">
         Hier ist etwas schiefgegangen.
       </h1>

@@ -1,5 +1,5 @@
-/** Marke der Vorlage: gestricheltes Quadrat mit Plus („hier entsteht etwas“). */
-export function StarterLogo() {
+/** Marke des Mandatseingangs: grünes Quadrat mit drei Zeilen und einem bernsteinfarbenen Punkt. */
+export function MandatseingangLogo() {
   return (
     <svg
       width="34"
@@ -8,18 +8,15 @@ export function StarterLogo() {
       aria-hidden="true"
       className="shrink-0 text-brand"
     >
-      <rect
-        x="1"
-        y="1"
-        width="32"
-        height="32"
-        rx="9"
+      <rect width="34" height="34" rx="9" fill="currentColor" />
+      <path
+        d="M10 12h14M10 17h10M10 22h7"
+        stroke="#f5f4ef"
+        strokeWidth="2.2"
+        strokeLinecap="round"
         fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeDasharray="4 3"
       />
-      <path d="M17 11v12M11 17h12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="24" cy="22" r="3" fill="#e8a35c" />
     </svg>
   );
 }

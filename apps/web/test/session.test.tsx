@@ -15,12 +15,12 @@ function renderSession(store: SessionStore) {
 }
 
 describe('Demo-Sitzung', () => {
-  it('startet als Demo-Partner', () => {
+  it('startet als Paula Partnerin', () => {
     const { result } = renderSession(createDemoSession(createDemoBackend(memoryStorage())));
     expect(result.current.mode).toBe('demo');
     expect(result.current.me).toMatchObject({
       id: partner.id,
-      name: 'Demo-Partner',
+      name: 'Paula Partnerin',
       rolle: 'partner',
     });
     expect(result.current.token).toBe(`demo:${partner.id}`);
@@ -30,7 +30,7 @@ describe('Demo-Sitzung', () => {
     const { result } = renderSession(createDemoSession(createDemoBackend(memoryStorage())));
     act(() => result.current.switchTo?.(mandant.id));
     expect(result.current.me?.rolle).toBe('mandant');
-    expect(result.current.me?.email).toBe('mandant@demo.local');
+    expect(result.current.me?.email).toBe('mara@musterkanzlei.test');
     expect(result.current.token).toBe(`demo:${mandant.id}`);
   });
 

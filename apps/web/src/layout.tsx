@@ -5,7 +5,7 @@ import { Outlet } from 'react-router';
 import { commit, repoUrl, version } from './env.ts';
 import { kurzerCommit, repoLinks } from './lib/repo-links.ts';
 import { useDemo, useSession } from './lib/session.ts';
-import { StarterLogo } from './logo.tsx';
+import { MandatseingangLogo } from './logo.tsx';
 import { AnmeldenSeite } from './pages/anmelden.tsx';
 import { AngemeldetHinweis } from './shell/angemeldet-hinweis.tsx';
 import { AppHeader, type NavEintrag } from './shell/app-header.tsx';
@@ -36,11 +36,7 @@ export function Layout() {
     warAngemeldet.current = angemeldet;
   }, [angemeldet, queryClient]);
 
-  const nav: NavEintrag[] = [
-    { to: '/', label: 'Start' },
-    { to: '/notizen', label: 'Notizen (Beispiel)' },
-    ...(links ? [{ to: links.dokumentation, label: 'Dokumentation', extern: true }] : []),
-  ];
+  const nav: NavEintrag[] = [];
 
   const rechts = demo ? (
     <RollenWechsel
@@ -86,9 +82,9 @@ export function Layout() {
         Zum Inhalt springen
       </a>
       <AppHeader
-        produkt="Prototyp-Starter"
-        untertitel="Vorlage für neue Produktideen"
-        logo={<StarterLogo />}
+        produkt="Mandatseingang"
+        untertitel="Musterkanzlei · Prototyp"
+        logo={<MandatseingangLogo />}
         nav={nav}
         rechts={rechts}
       />

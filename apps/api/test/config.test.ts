@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 
 const basis = {
-  SUPABASE_URL: 'http://127.0.0.1:55421',
+  SUPABASE_URL: 'http://127.0.0.1:55431',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_dummy',
 };
 
@@ -10,7 +10,7 @@ describe('loadConfig', () => {
   it('setzt die Standardwerte', () => {
     expect(loadConfig(basis)).toEqual({
       port: 3000,
-      supabaseUrl: 'http://127.0.0.1:55421',
+      supabaseUrl: 'http://127.0.0.1:55431',
       supabasePublishableKey: 'sb_publishable_dummy',
       corsOrigin: 'http://localhost:5173',
       aiProvider: 'mock',

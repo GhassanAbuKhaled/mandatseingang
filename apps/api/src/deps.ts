@@ -1,19 +1,8 @@
 import type { AiProvider, Retriever } from '@plattform/ai';
 import type { AuthUser } from '@plattform/auth';
-import type { components } from '@plattform/contract';
 
-export type Notiz = components['schemas']['Notiz'];
-export type NotizNeu = components['schemas']['NotizNeu'];
-
-export interface NotizStore {
-  list(scope: { alle: boolean; besitzerId: string }): Promise<Notiz[]>;
-  create(besitzerId: string, input: NotizNeu): Promise<Notiz>;
-  remove(id: string): Promise<boolean>;
-}
-
-export interface Store {
-  notizen: NotizStore;
-}
+/** Was ein Benutzer im Speicher sehen darf; die Fachspeicher kommen mit den Produkt-Tasks. */
+export type Store = Record<string, never>;
 
 export interface AuthProvider {
   authenticate(bearerToken: string): Promise<AuthUser | null>;

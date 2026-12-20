@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { can, policy, ROLES, type Role } from '../src/index.ts';
 import type { Action } from '../src/policy.ts';
 
+const sach = ['sachbearbeitung', 'partner'] as const;
 const matrix: Record<Action, readonly Role[]> = {
-  'notiz:erstellen': ['mandant', 'sachbearbeitung', 'partner'],
-  'notiz:lesen:eigene': ['mandant', 'sachbearbeitung', 'partner'],
-  'notiz:lesen:alle': ['sachbearbeitung', 'partner'],
-  'notiz:loeschen': ['partner'],
+  'anfrage:erstellen': ['mandant'],
+  'anfrage:lesen:eigene': ['mandant'],
+  'anfrage:lesen:alle': sach,
+  'triage:lesen': sach,
+  'triage:neu_starten': sach,
+  'entscheidung:treffen': sach,
+  'entscheidung:weiterleiten': ['partner'],
+  'training:exportieren': ['partner'],
+  'personen:lesen': ['partner'],
 };
 
 const rows = ROLES.flatMap((role) =>
@@ -15,11 +21,11 @@ const rows = ROLES.flatMap((role) =>
   ),
 );
 
-describe('template policy', () => {
-  it('has exactly the 4 actions', () => {
+describe('Mandatseingang policy', () => {
+  it('has exactly the 9 actions', () => {
     expect([...policy.actions].sort()).toEqual(Object.keys(matrix).sort());
   });
-  it('covers 12 role × action rows', () => expect(rows).toHaveLength(12));
+  it('covers 27 role × action rows', () => expect(rows).toHaveLength(27));
   it.each(rows)('%s / %s → %s', (role, action, expected) => {
     expect(can({ role }, action)).toBe(expected);
   });

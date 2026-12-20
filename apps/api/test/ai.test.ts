@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createAiProvider } from '../src/ai.ts';
 import { loadConfig } from '../src/config.ts';
 
-const basis = { SUPABASE_URL: 'http://127.0.0.1:55421', SUPABASE_PUBLISHABLE_KEY: 'sb_dummy' };
+const basis = { SUPABASE_URL: 'http://127.0.0.1:55431', SUPABASE_PUBLISHABLE_KEY: 'sb_dummy' };
 const req = { system: 's', user: 'u', schemaName: 'x', jsonSchema: {} };
 
 describe('createAiProvider', () => {

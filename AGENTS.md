@@ -1,15 +1,15 @@
 # AGENTS.md – Regeln für KI-Werkzeuge und Menschen
 
-Vorlage für KI-gestützte Prototypen. Lesen Sie diese Datei, bevor Sie Code ändern.
+Mandatseingang: Prototyp der Musterkanzlei, aus der Vorlage prototyp-starter erzeugt. Lesen Sie diese Datei, bevor Sie Code ändern.
 
 ## Karte
 
 - `packages/contract` – `openapi.yaml` (einzige Quelle), erzeugte Typen, Validator
-- `packages/auth` – Rollen und `can()` (Rechte-Matrix)
+- `packages/auth` – Rollen und `can()` (Rechte-Matrix des Mandatseingangs, `policy.ts`)
 - `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
-- `apps/api` – Hono-API, Speicher: `store/memory.ts` (Demo) und `store/supabase.ts`
-- `apps/web` – React-App (Start `/`, `/notizen`, Anmeldeseite, Demo-Modus)
-- `supabase/migrations` – Schema, Rollen, RLS; `wissen/` – Beispielwissen und Testfragen für die Suche
+- `apps/api` – Hono-API (bisher `health`, `getMe`), Speicher: `store/memory.ts` (Demo) und `store/supabase.ts`
+- `apps/web` – React-App (Platzhalter-Startseite, Anmeldeseite, Demo-Modus)
+- `supabase/migrations` – Schema, Rollen, RLS
 - `scripts/` – Setup, Demo-Benutzer, Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
 - `docs/` – Entscheidungen (`docs/adr`), Produktions-Checkliste, Review-Protokoll
 
@@ -42,5 +42,4 @@ Login, Rollen/Rechte, RLS und Migrationen, Datenexport, KI-Prompts, neue Abhäng
 - Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in `scripts/seed-users.mjs` und die Integrationstests, nie in API oder Browser.
 - Jede Route braucht eine Operation im Vertrag, jede Vertrags-Operation eine Route und einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
 - `apps/api/src/index.ts` läuft in der Demo im Browser: dort kein `node:`-Import und kein supabase-js (ein Test prüft das).
-- Neue Route, neue Rolle, Vertragsänderung: Anleitungen in `wissen/`.
 - Gründe der Entscheidungen: [docs/adr](docs/adr/0002-vertrag-zuerst.md).

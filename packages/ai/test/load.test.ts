@@ -19,7 +19,7 @@ describe('loadPassages', () => {
   it('liest alle .md-Dateien nach Dateiname sortiert', async () => {
     await writeFile(join(ordner, 'b.md'), passage('zwei'));
     await writeFile(join(ordner, 'a.md'), passage('eins'));
-    await writeFile(join(ordner, 'notiz.txt'), 'kein Markdown');
+    await writeFile(join(ordner, 'hinweis.txt'), 'kein Markdown');
     expect((await loadPassages(ordner)).map((p) => p.id)).toEqual(['eins', 'zwei']);
   });
 

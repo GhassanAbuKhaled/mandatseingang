@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkSupabase } from '../src/supabase-check.ts';
 
-const URL_ = 'http://127.0.0.1:55421';
+const URL_ = 'http://127.0.0.1:55431';
 // Wie `npm run setup`: die installierte Supabase CLI (`supabase …`), nicht `npx`.
 const NICHT_ERREICHBAR = `Supabase läuft nicht unter ${URL_}. Starten Sie es mit: supabase start`;
 

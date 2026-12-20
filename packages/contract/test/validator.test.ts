@@ -8,68 +8,97 @@ import { createContractValidator, spec } from '../src/index.ts';
 const v = createContractValidator(spec);
 
 describe('operations', () => {
-  it('lists exactly the 5 operations', () => {
+  it('lists exactly the 2 operations', () => {
     expect(v.operations).toEqual([
       { operationId: 'health', method: 'get', path: '/health' },
       { operationId: 'getMe', method: 'get', path: '/me' },
-      { operationId: 'listNotizen', method: 'get', path: '/notizen' },
-      { operationId: 'createNotiz', method: 'post', path: '/notizen' },
-      { operationId: 'deleteNotiz', method: 'delete', path: '/notizen/{id}' },
     ]);
   });
 });
 
+// Anfrage-Validierung, Formate und 204: an einem eigenen Mini-Vertrag, weil der echte Vertrag
+// derzeit nur zwei lesende Operationen hat.
+const mini = createContractValidator({
+  paths: {
+    '/items': {
+      post: {
+        operationId: 'createItem',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['titel'],
+                properties: { titel: { type: 'string', minLength: 1 } },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'ok',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'am'],
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    am: { type: 'string', format: 'date-time' },
+                  },
+                },
+              },
+            },
+          },
+          '204': { description: 'leer' },
+        },
+      },
+    },
+    '/leer': { get: { operationId: 'leer', responses: { '200': { description: 'ok' } } } },
+  },
+  components: {},
+});
+
 describe('validateRequestBody', () => {
   it('accepts a valid body', () => {
-    expect(v.validateRequestBody('createNotiz', { titel: 'A', inhalt: '' })).toEqual({ ok: true });
+    expect(mini.validateRequestBody('createItem', { titel: 'A' })).toEqual({ ok: true });
   });
   it('rejects an empty titel', () => {
-    expect(v.validateRequestBody('createNotiz', { titel: '', inhalt: '' }).ok).toBe(false);
+    expect(mini.validateRequestBody('createItem', { titel: '' }).ok).toBe(false);
   });
   it('rejects unknown fields', () => {
-    expect(
-      v.validateRequestBody('createNotiz', { titel: 'A', inhalt: '', besitzerId: 'x' }).ok,
-    ).toBe(false);
+    expect(mini.validateRequestBody('createItem', { titel: 'A', x: 1 }).ok).toBe(false);
   });
   it('reports readable errors', () => {
-    const r = v.validateRequestBody('createNotiz', { titel: '', inhalt: '' });
+    const r = mini.validateRequestBody('createItem', { titel: '' });
     expect(r).toMatchObject({ ok: false });
     if (!r.ok) expect(r.errors[0]).toContain('/titel');
   });
   it('rejects a body for an operation without one', () => {
-    expect(v.validateRequestBody('listNotizen', {}).ok).toBe(false);
+    expect(mini.validateRequestBody('leer', {}).ok).toBe(false);
   });
 });
 
 describe('validateResponse', () => {
-  it('accepts a valid list', () => {
-    expect(v.validateResponse('listNotizen', 200, { eintraege: [] })).toEqual({ ok: true });
-  });
   it('rejects a wrong shape', () => {
-    expect(v.validateResponse('listNotizen', 200, { items: [] }).ok).toBe(false);
+    expect(v.validateResponse('getMe', 200, { items: [] }).ok).toBe(false);
   });
   it('accepts a problem response', () => {
-    const body = { type: 'about:blank', title: 'Ungültige Anfrage', status: 400 };
-    expect(v.validateResponse('createNotiz', 400, body)).toEqual({ ok: true });
+    const body = { type: 'about:blank', title: 'Nicht angemeldet', status: 401 };
+    expect(v.validateResponse('getMe', 401, body)).toEqual({ ok: true });
   });
   describe('formats', () => {
-    const notiz = {
-      id: '3f2b8c1e-5d4a-4c8e-9b1a-2e7d6f5a4b3c',
-      besitzerId: '7a1c9e2d-0b3f-4a5d-8c6e-1f2a3b4c5d6e',
-      titel: 'A',
-      inhalt: '',
-      erstelltAm: '2026-12-20T10:00:00Z',
-    };
+    const item = { id: '3f2b8c1e-5d4a-4c8e-9b1a-2e7d6f5a4b3c', am: '2026-12-20T10:00:00Z' };
     it('accepts valid uuid and date-time', () => {
-      expect(v.validateResponse('createNotiz', 201, notiz)).toEqual({ ok: true });
+      expect(mini.validateResponse('createItem', 201, item)).toEqual({ ok: true });
     });
     it('rejects a bad uuid', () => {
-      expect(v.validateResponse('createNotiz', 201, { ...notiz, besitzerId: 'x' }).ok).toBe(false);
+      expect(mini.validateResponse('createItem', 201, { ...item, id: 'x' }).ok).toBe(false);
     });
     it('rejects a bad date-time', () => {
-      expect(v.validateResponse('createNotiz', 201, { ...notiz, erstelltAm: 'gestern' }).ok).toBe(
-        false,
-      );
+      expect(mini.validateResponse('createItem', 201, { ...item, am: 'gestern' }).ok).toBe(false);
     });
   });
   it('checks health', () => {
@@ -78,10 +107,10 @@ describe('validateResponse', () => {
     expect(v.validateResponse('health', 200, { status: 'ok', ki: 'andere' }).ok).toBe(false);
   });
   it('accepts an empty 204', () => {
-    expect(v.validateResponse('deleteNotiz', 204, undefined)).toEqual({ ok: true });
+    expect(mini.validateResponse('createItem', 204, undefined)).toEqual({ ok: true });
   });
   it('rejects a status the contract does not describe', () => {
-    expect(v.validateResponse('listNotizen', 418, {})).toEqual({
+    expect(v.validateResponse('getMe', 418, {})).toEqual({
       ok: false,
       errors: ['Status 418 ist im Vertrag nicht beschrieben'],
     });

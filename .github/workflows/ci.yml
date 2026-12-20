@@ -9,15 +9,15 @@
 #   contract     (nur Pull Requests) Der Vertrag (openapi.yaml) bricht gegenüber dem Ziel-Branch keine
 #                bestehende Schnittstelle (oasdiff, Schwere ERR).
 #   integration  API und Datenbank gegen ein echtes lokales Supabase: Migrationen, RLS, Rollen.
-#   e2e          Playwright klickt die gebaute Demo durch (Notiz anlegen, Rollenwechsel, Löschen,
-#                Neuladen, Zurücksetzen).
+#   e2e          Playwright klickt die gebaute Demo durch (derzeit: die Startseite öffnet; die
+#                Produktabläufe kommen mit den Produkt-Tasks dazu).
 #   secrets      gitleaks durchsucht die gesamte Git-Historie nach Zugangsdaten.
 #
 #   pages-build  (nur Push auf main, nur mit PAGES_AKTIV=true, nur wenn alle Prüfungen grün sind)
 #                Baut die Demo mit Version, Commit und Repository-Adresse für GitHub Pages.
 #   deploy       Veröffentlicht auf GitHub Pages. Läuft in der Umgebung `produktion`: ohne Freigabe
 #                durch die dort eingetragene Person wird nichts veröffentlicht.
-#   release      Legt Tag und GitHub-Release an; die Notizen sind die Commit-Titel seit dem letzten
+#   release      Legt Tag und GitHub-Release an; der Text besteht aus den Commit-Titeln seit dem letzten
 #                Release (beim ersten Release alle Commits). Gibt es das Release schon (Lauf
 #                wiederholt), passiert nichts.
 #
@@ -252,7 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # Tags und Historie für die Release-Notizen
+          fetch-depth: 0 # Tags und Historie für den Release-Text
           persist-credentials: false
       - name: Tag und GitHub-Release anlegen
         env:

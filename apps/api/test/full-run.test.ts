@@ -9,12 +9,12 @@ describe('isFullRun (Vertrags-Abdeckung nur bei vollem API-Lauf erzwingen)', () 
   });
 
   it('gilt auch, wenn daneben andere Projekte (z. B. Web) gelaufen sind', () => {
-    const ran = [...onDisk, '/repo/apps/web/test/notizen.test.tsx'];
+    const ran = [...onDisk, '/repo/apps/web/test/start.test.tsx'];
     expect(isFullRun({ filtered: false, onDisk, ran })).toBe(true);
   });
 
   it('gilt nicht, wenn nur Web-Tests gelaufen sind (npx vitest run apps/web)', () => {
-    const ran = ['/repo/apps/web/test/notizen.test.tsx', '/repo/apps/web/test/session.test.tsx'];
+    const ran = ['/repo/apps/web/test/start.test.tsx', '/repo/apps/web/test/session.test.tsx'];
     expect(isFullRun({ filtered: false, onDisk, ran })).toBe(false);
   });
 

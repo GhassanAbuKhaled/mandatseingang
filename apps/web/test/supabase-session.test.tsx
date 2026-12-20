@@ -21,7 +21,7 @@ function apiMit(tokens: Record<string, AuthUser | null>) {
 type Sitzung = { access_token: string } | null;
 
 function fakeAuth(options: { sitzung?: Sitzung; tokenFuer?: Record<string, string> } = {}) {
-  const tokenFuer = options.tokenFuer ?? { 'partner@demo.local': 'tok-partner' };
+  const tokenFuer = options.tokenFuer ?? { 'paula@musterkanzlei.test': 'tok-partner' };
   const auth = {
     getSession: vi.fn(async () => ({ data: { session: options.sitzung ?? null }, error: null })),
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
@@ -82,14 +82,17 @@ describe('Supabase-Sitzung', () => {
       fetch: apiMit({ 'tok-partner': partner }),
     });
     await bereit(store);
-    await store.getSnapshot().signIn!('partner@demo.local', PASSWORT);
-    expect(store.getSnapshot().me).toMatchObject({ email: 'partner@demo.local', rolle: 'partner' });
+    await store.getSnapshot().signIn!('paula@musterkanzlei.test', PASSWORT);
+    expect(store.getSnapshot().me).toMatchObject({
+      email: 'paula@musterkanzlei.test',
+      rolle: 'partner',
+    });
   });
 
   it('meldet ein falsches Passwort auf Deutsch', async () => {
     const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
     await bereit(store);
-    await expect(store.getSnapshot().signIn!('partner@demo.local', 'falsch')).rejects.toThrow(
+    await expect(store.getSnapshot().signIn!('paula@musterkanzlei.test', 'falsch')).rejects.toThrow(
       'E-Mail-Adresse oder Passwort ist falsch.',
     );
     expect(store.getSnapshot().me).toBeNull();
@@ -98,10 +101,9 @@ describe('Supabase-Sitzung', () => {
   it('meldet ein nicht erreichbares Supabase auf Deutsch', async () => {
     const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
     await bereit(store);
-    const fehler = await store
-      .getSnapshot()
-      .signIn!('partner@demo.local', 'netzwerk')
-      .catch((e: Error) => e);
+    const fehler = await store.getSnapshot().signIn!('paula@musterkanzlei.test', 'netzwerk').catch(
+      (e: Error) => e,
+    );
     expect((fehler as Error).message).toMatch(/Supabase ist nicht erreichbar/);
     // Wie `npm run setup`: die installierte Supabase CLI, nicht `npx`.
     expect((fehler as Error).message).toContain('Starten Sie es mit: supabase start');
@@ -111,7 +113,7 @@ describe('Supabase-Sitzung', () => {
     const auth = fakeAuth();
     const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': null }) });
     await bereit(store);
-    await expect(store.getSnapshot().signIn!('partner@demo.local', PASSWORT)).rejects.toThrow(
+    await expect(store.getSnapshot().signIn!('paula@musterkanzlei.test', PASSWORT)).rejects.toThrow(
       'Ihr Konto hat keine gültige Rolle. Melden Sie sich mit einem der Demo-Konten an.',
     );
     expect(auth.signOut).toHaveBeenCalled();
@@ -124,7 +126,7 @@ describe('Supabase-Sitzung', () => {
       fetch: () => Promise.reject(new TypeError('Failed to fetch')),
     });
     await bereit(store);
-    await expect(store.getSnapshot().signIn!('partner@demo.local', PASSWORT)).rejects.toThrow(
+    await expect(store.getSnapshot().signIn!('paula@musterkanzlei.test', PASSWORT)).rejects.toThrow(
       /Die API ist nicht erreichbar/,
     );
   });
@@ -146,7 +148,7 @@ describe('Supabase-Sitzung', () => {
     expect(store.getSnapshot().me).not.toBeNull();
 
     tokens['tok-partner'] = null; // Token serverseitig ungültig (z. B. abgelaufen)
-    const { response } = await store.api.GET('/notizen');
+    const { response } = await store.api.GET('/me');
     expect(response.status).toBe(401);
     expect(store.getSnapshot()).toMatchObject({ me: null, token: null, fehler: ABGELAUFEN });
     expect(auth.signOut).toHaveBeenCalled();
@@ -159,7 +161,7 @@ describe('Supabase-Sitzung', () => {
     await bereit(store);
     authEreignis(auth)('TOKEN_REFRESHED', { access_token: 'tok-neu' });
     tokens['tok-alt'] = null;
-    await store.api.GET('/notizen', { headers: { Authorization: 'Bearer tok-alt' } });
+    await store.api.GET('/me', { headers: { Authorization: 'Bearer tok-alt' } });
     expect(store.getSnapshot()).toMatchObject({ token: 'tok-neu', fehler: null });
     expect(store.getSnapshot().me).not.toBeNull();
   });
@@ -179,11 +181,11 @@ describe('Sitzung in der Oberfläche (Supabase-Modus)', () => {
       auth: fakeAuth({ sitzung: { access_token: 'tok-partner' } }),
       fetch: apiMit(tokens),
     });
-    const { router } = renderApp('/', store);
-    await screen.findByRole('heading', { name: 'Ihr Prototyp läuft.', level: 1 });
+    renderApp('/', store);
+    await screen.findByRole('heading', { name: 'Mandatseingang – im Aufbau', level: 1 });
 
     tokens['tok-partner'] = null;
-    await act(() => router.navigate('/notizen'));
+    await act(() => store.api.GET('/me'));
     expect(await screen.findByRole('alert')).toHaveTextContent(ABGELAUFEN);
     expect(screen.getByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
     expect(screen.queryByText(/konnten nicht geladen werden/)).not.toBeInTheDocument();
@@ -192,9 +194,9 @@ describe('Sitzung in der Oberfläche (Supabase-Modus)', () => {
   it('leert den Abfrage-Speicher, wenn ein anderer Tab abmeldet (SIGNED_OUT)', async () => {
     const auth = fakeAuth({ sitzung: { access_token: 'tok-partner' } });
     const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': partner }) });
-    const { queryClient } = renderApp('/notizen', store);
-    await screen.findByRole('table', { name: 'Notizen' });
-    expect(queryClient.getQueryCache().findAll({ queryKey: ['notizen'] })).not.toHaveLength(0);
+    const { queryClient } = renderApp('/', store);
+    await screen.findByText('API läuft');
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['health'] })).not.toHaveLength(0);
 
     act(() => authEreignis(auth)('SIGNED_OUT', null));
     expect(await screen.findByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
@@ -216,7 +218,7 @@ describe('Anmelden-Seite (Supabase-Modus)', () => {
     expect(screen.getByText('Bitte geben Sie Ihre E-Mail-Adresse ein.')).toBeInTheDocument();
     expect(screen.getByText('Bitte geben Sie Ihr Passwort ein.')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'partner@demo.local');
+    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'paula@musterkanzlei.test');
     await user.type(screen.getByLabelText('Passwort'), 'falsch');
     await user.click(screen.getByRole('button', { name: 'Anmelden' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -227,9 +229,9 @@ describe('Anmelden-Seite (Supabase-Modus)', () => {
     await user.type(screen.getByLabelText('Passwort'), PASSWORT);
     await user.click(screen.getByRole('button', { name: 'Anmelden' }));
     expect(
-      await screen.findByRole('heading', { name: 'Ihr Prototyp läuft.', level: 1 }),
+      await screen.findByRole('heading', { name: 'Mandatseingang – im Aufbau', level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.getByText('partner@demo.local')).toBeInTheDocument();
+    expect(screen.getByText('paula@musterkanzlei.test')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Abmelden' }));

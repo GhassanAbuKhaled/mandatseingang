@@ -6,7 +6,7 @@ import {
   createMemoryStore,
   DEMO_USERS,
   type AppDeps,
-  type StoreFactory,
+  type AuthProvider,
 } from '../src/index.ts';
 import { record } from './coverage.ts';
 
@@ -17,14 +17,14 @@ const byName = (name: string) => {
   if (!user) throw new Error(`Unbekannter Demo-Benutzer: ${name}`);
   return user;
 };
-export const mara = byName('Demo-Mandant');
-export const sven = byName('Demo-Sachbearbeitung');
-export const paula = byName('Demo-Partner');
+export const mara = byName('Mara Mandantin');
+export const sven = byName('Sven Sachbearbeiter');
+export const paula = byName('Paula Partnerin');
 
 export const bearer = (user: { id: string }) => ({ authorization: `Bearer demo:${user.id}` });
 
 export function makeApp(overrides: Partial<AppDeps> = {}) {
-  const memory = createMemoryStore({ seed: { version: 1, notizen: [] } });
+  const memory = createMemoryStore();
   const app = createApp({
     auth: createDemoAuth(DEMO_USERS),
     stores: memory.forUser,
@@ -33,9 +33,9 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
   return { app, memory };
 }
 
-export const failingStores: StoreFactory = () => {
-  const boom = () => Promise.reject(new Error('geheimer Datenbankfehler mit Stack'));
-  return { notizen: { list: boom, create: boom, remove: boom } };
+/** Ein Anmeldeanbieter, der mit einem internen Fehler ausfällt (wie eine ausgefallene Datenbank). */
+export const failingAuth: AuthProvider = {
+  authenticate: () => Promise.reject(new Error('geheimer Datenbankfehler mit Stack')),
 };
 
 export function json(user: { id: string }, body: unknown): RequestInit {

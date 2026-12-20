@@ -1,11 +1,19 @@
 import { definePolicy } from './engine.ts';
+import type { Role } from './roles.ts';
 
-// App-specific: edit this matrix for your prototype. Actions are "thema:aktion[:umfang]".
+// Rechte-Matrix des Mandatseingangs. Actions are "thema:aktion[:umfang]".
+const sachbearbeitung: readonly Role[] = ['sachbearbeitung', 'partner'];
+
 export const policy = definePolicy({
-  'notiz:erstellen': ['mandant', 'sachbearbeitung', 'partner'],
-  'notiz:lesen:eigene': ['mandant', 'sachbearbeitung', 'partner'],
-  'notiz:lesen:alle': ['sachbearbeitung', 'partner'],
-  'notiz:loeschen': ['partner'],
+  'anfrage:erstellen': ['mandant'],
+  'anfrage:lesen:eigene': ['mandant'],
+  'anfrage:lesen:alle': sachbearbeitung,
+  'triage:lesen': sachbearbeitung,
+  'triage:neu_starten': sachbearbeitung,
+  'entscheidung:treffen': sachbearbeitung,
+  'entscheidung:weiterleiten': ['partner'],
+  'training:exportieren': ['partner'],
+  'personen:lesen': ['partner'],
 });
 
 export type Action = (typeof policy.actions)[number];

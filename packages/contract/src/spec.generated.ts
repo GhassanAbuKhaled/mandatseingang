@@ -2,7 +2,7 @@
 export const spec = {
   "openapi": "3.1.0",
   "info": {
-    "title": "Prototyp-Starter API",
+    "title": "Mandatseingang API",
     "version": "0.1.0"
   },
   "servers": [
@@ -52,96 +52,6 @@ export const spec = {
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          }
-        }
-      }
-    },
-    "/notizen": {
-      "get": {
-        "operationId": "listNotizen",
-        "summary": "Notizen auflisten",
-        "responses": {
-          "200": {
-            "description": "Die sichtbaren Notizen.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotizListe"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createNotiz",
-        "summary": "Notiz anlegen",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotizNeu"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Die angelegte Notiz.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Notiz"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "413": {
-            "$ref": "#/components/responses/PayloadTooLarge"
-          }
-        }
-      }
-    },
-    "/notizen/{id}": {
-      "delete": {
-        "operationId": "deleteNotiz",
-        "summary": "Notiz löschen",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Die Notiz wurde gelöscht."
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -258,70 +168,6 @@ export const spec = {
               "sachbearbeitung",
               "partner"
             ]
-          }
-        }
-      },
-      "Notiz": {
-        "type": "object",
-        "required": [
-          "id",
-          "besitzerId",
-          "titel",
-          "inhalt",
-          "erstelltAm"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "besitzerId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "titel": {
-            "type": "string"
-          },
-          "inhalt": {
-            "type": "string"
-          },
-          "erstelltAm": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "NotizNeu": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "titel",
-          "inhalt"
-        ],
-        "properties": {
-          "titel": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "inhalt": {
-            "type": "string",
-            "minLength": 0,
-            "maxLength": 10000
-          }
-        }
-      },
-      "NotizListe": {
-        "type": "object",
-        "required": [
-          "eintraege"
-        ],
-        "properties": {
-          "eintraege": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Notiz"
-            }
           }
         }
       },

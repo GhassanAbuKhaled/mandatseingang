@@ -1,29 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bearer, expectContract, failingStores, json, makeApp, mara } from './helpers.ts';
+import { bearer, failingAuth, makeApp, mara } from './helpers.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('Fehlerantworten', () => {
-  it('kaputtes JSON: 400 Problem', async () => {
+  it('Body über 100 KB: 413 Problem', async () => {
     const { app } = makeApp();
-    const res = await app.request('/api/notizen', {
+    const res = await app.request('/api/me', {
       method: 'POST',
       headers: { ...bearer(mara), 'content-type': 'application/json' },
-      body: '{kaputt',
+      body: JSON.stringify({ text: 'a'.repeat(101 * 1024) }),
     });
-    expect(res.status).toBe(400);
-    expect(await expectContract(res, 'createNotiz')).toMatchObject({ title: 'Ungültige Anfrage' });
-  });
-
-  it('Body über 100 KB: 413 Problem', async () => {
-    const { app, memory } = makeApp();
-    const res = await app.request(
-      '/api/notizen',
-      json(mara, { titel: 'X', inhalt: 'a'.repeat(101 * 1024) }),
-    );
     expect(res.status).toBe(413);
-    expect(await expectContract(res, 'createNotiz')).toMatchObject({ title: 'Anfrage zu groß' });
-    expect(memory.state().notizen).toEqual([]);
+    expect(res.headers.get('content-type')).toContain('application/problem+json');
+    expect(await res.json()).toMatchObject({ title: 'Anfrage zu groß', status: 413 });
   });
 
   it('unbekannte Route: 404 Problem', async () => {
@@ -34,10 +24,10 @@ describe('Fehlerantworten', () => {
     expect(await res.json()).toMatchObject({ title: 'Nicht gefunden', status: 404 });
   });
 
-  it('Fehler im Store: 500 Problem ohne Stack und Fehlertext', async () => {
+  it('Fehler im Anmeldeanbieter: 500 Problem ohne Stack und Fehlertext', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { app } = makeApp({ stores: failingStores });
-    const res = await app.request('/api/notizen', { headers: bearer(mara) });
+    const { app } = makeApp({ auth: failingAuth });
+    const res = await app.request('/api/me', { headers: bearer(mara) });
     expect(res.status).toBe(500);
     const text = await res.text();
     expect(JSON.parse(text)).toEqual({

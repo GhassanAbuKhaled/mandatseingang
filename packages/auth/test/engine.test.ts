@@ -30,12 +30,12 @@ describe('rolesFor / actions', () => {
 });
 
 describe('frozen matrix', () => {
-  const fixed = definePolicy({ 'notiz:loeschen': ['partner'] });
+  const fixed = definePolicy({ 'test:aktion': ['partner'] });
   it('cannot be changed at runtime', () => {
-    const roles = fixed.rolesFor('notiz:loeschen') as Role[];
+    const roles = fixed.rolesFor('test:aktion') as Role[];
     expect(() => roles.push('mandant')).toThrow(TypeError);
     expect(() => (fixed.actions as string[]).push('x')).toThrow(TypeError);
-    expect(fixed.can({ role: 'mandant' }, 'notiz:loeschen')).toBe(false);
+    expect(fixed.can({ role: 'mandant' }, 'test:aktion')).toBe(false);
   });
   it('does not treat inherited properties as actions', () => {
     expect(fixed.can({ role: 'partner' }, 'toString' as never)).toBe(false);

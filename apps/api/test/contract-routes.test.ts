@@ -48,9 +48,9 @@ describe('Routen und Vertrag', () => {
     expect(
       appRouten([
         { method: 'ALL', path: '/api/*' },
-        { method: 'DELETE', path: '/api/notizen/:id' },
-        { method: 'DELETE', path: '/api/notizen/:id' },
+        { method: 'DELETE', path: '/api/gegenstand/:id' },
+        { method: 'DELETE', path: '/api/gegenstand/:id' },
       ]),
-    ).toEqual(['DELETE /api/notizen/{id}']);
+    ).toEqual(['DELETE /api/gegenstand/{id}']);
   });
 });

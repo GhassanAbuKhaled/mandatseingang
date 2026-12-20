@@ -14,11 +14,11 @@ describe('Anmeldung', () => {
 
   it('unbekanntes Token: 401', async () => {
     const { app } = makeApp();
-    const res = await app.request('/api/notizen', {
+    const res = await app.request('/api/me', {
       headers: { authorization: 'Bearer demo:unknown' },
     });
     expect(res.status).toBe(401);
-    await expectContract(res, 'listNotizen');
+    await expectContract(res, 'getMe');
   });
 
   it('ohne Bearer-Schema: 401', async () => {

@@ -1,6 +1,8 @@
-# prototyp-starter
+# Mandatseingang
 
-Vorlage für KI-gestützte Prototypen – mit Login, Rollen, Datenvertrag, KI-Bausteinen und CI. Sie klicken „Use this template“, führen einen Befehl aus und haben eine laufende Web-App mit API, Datenbank, Beispiel-Feature und Tests. Die Regeln für KI-Codierwerkzeuge stehen in [AGENTS.md](AGENTS.md). Ein Prototyp ist noch kein Produkt: Was vor dem Livegang fehlt, nennt die [Checkliste](docs/prototyp-zu-produktion.md).
+Aus der Vorlage prototyp-starter erzeugt (geklont, Updates per `git fetch vorlage && git merge vorlage/main`).
+
+Prototyp der Musterkanzlei (fiktiv): Mandantinnen reichen Anfragen ein, die Kanzlei entscheidet mit KI-Vorschlägen samt Quellen. Der Stand ist ein Gerüst mit Login, Rollen, Datenvertrag, KI-Bausteinen und CI; die Produktseiten folgen. Die vollständige README kommt mit dem Abschluss des Prototyps. Die Regeln für KI-Codierwerkzeuge stehen in [AGENTS.md](AGENTS.md). Ein Prototyp ist noch kein Produkt: Was vor dem Livegang fehlt, nennt die [Checkliste](docs/prototyp-zu-produktion.md).
 
 ## Voraussetzungen
 
@@ -10,21 +12,21 @@ Vorlage für KI-gestützte Prototypen – mit Login, Rollen, Datenvertrag, KI-Ba
 
 Die Demo (`npm run dev:demo`) braucht nur Node.
 
-## In 10 Minuten zum eigenen Prototyp
+## Loslegen
 
-1. Auf GitHub **„Use this template“** klicken und das neue Repo benennen; klonen und `npm install`.
+1. Repo klonen und `npm install`.
 2. `npm run setup` startet alles lokal, auch die Datenbank.
 3. Vertrag zuerst: den neuen Pfad in `packages/contract/openapi.yaml` eintragen, dann `npm run contract:generate`.
 4. Route in `apps/api/src/routes/`, Oberfläche in `apps/web/src`, Tests dazu. Mit KI-Werkzeugen wie Claude Code bauen; die Regeln stehen in `AGENTS.md`.
 5. `npm run check`, dann Pull Request öffnen. Die CI prüft Tests, Vertrag und Geheimnisse.
 
-`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar). Anleitungen für Route, Rolle und Vertrag stehen in [`wissen/`](wissen/).
+`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar).
 
 **Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
 
 ## Lokale Demo-Logins
 
-Drei Benutzer, Passwort `Demo-Passwort-2026`: `mandant@demo.local`, `sachbearbeitung@demo.local`, `partner@demo.local`. Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen.
+Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen.
 
 ## Befehle
 
@@ -39,27 +41,26 @@ Drei Benutzer, Passwort `Demo-Passwort-2026`: `mandant@demo.local`, `sachbearbei
 | `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                    |
 | `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)          |
 | `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                 |
-| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen                                |
+| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Wissen folgt mit dem Produkt) |
 | `npm run format`                       | Prettier                                                             |
 
 ## Aufbau
 
-| Pfad                | Inhalt                                                                           |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                                       |
-| `packages/auth`     | Rollen und `can()`                                                               |
-| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung         |
-| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase                  |
-| `apps/web`          | React-App: Startseite, Notizen, Anmeldung                                        |
-| `supabase`          | Migrationen (Rollen, Notizen, Spaltenrechte), lokale Konfiguration (Ports 554xx) |
-| `scripts`           | Setup, Demo-Benutzer, Supabase-Prüfung, Suchmessung, Bundle-Prüfung              |
-| `wissen`            | Beispielwissen und Testfragen für die Suche                                      |
-| `e2e`               | Playwright-Tests                                                                 |
-| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                                     |
+| Pfad                | Inhalt                                                                   |
+| ------------------- | ------------------------------------------------------------------------ |
+| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                               |
+| `packages/auth`     | Rollen und `can()`                                                       |
+| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung |
+| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase          |
+| `apps/web`          | React-App: Platzhalter-Startseite, Anmeldung                             |
+| `supabase`          | Migrationen (Rollen), lokale Konfiguration (Ports 5543x)                 |
+| `scripts`           | Setup, Demo-Benutzer, Supabase-Prüfung, Suchmessung, Bundle-Prüfung      |
+| `e2e`               | Playwright-Tests                                                         |
+| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                             |
 
 ## Demo-Modus
 
-Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage` (Schlüssel `prototyp-demo-v1:<Basis-Pfad>`, damit sich zwei Demos auf derselben Adresse nicht vermischen), und statt einer Anmeldung wechselt man die Rolle. Die KI nutzt den Anbieter `recorded`: aufgezeichnete Antworten, sonst regelbasierter Mock (in der Vorlage ohne Aufzeichnungen). So entsteht die statische Demo für GitHub Pages.
+Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage` (Schlüssel `prototyp-demo-v1:<Basis-Pfad>`, damit sich zwei Demos auf derselben Adresse nicht vermischen), und statt einer Anmeldung wechselt man die Rolle. Die KI nutzt den Anbieter `recorded`: aufgezeichnete Antworten, sonst regelbasierter Mock (bisher ohne Aufzeichnungen). So entsteht die statische Demo für GitHub Pages.
 
 ## CI und Freigaben
 
@@ -71,7 +72,7 @@ Jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `check`, `contra
 
 ## Vorlage aktuell halten
 
-Ein Produkt behält die Vorlage als zusätzliches Remote `vorlage` und übernimmt ihre Änderungen per Merge. Ein einfaches `git pull vorlage main` scheitert mit den Standard-Einstellungen von git, sobald beide Seiten eigene Commits haben.
+Dieses Repo ist ein Klon der Vorlage und behält sie als Remote `vorlage`; ihre Änderungen kommen per Merge. Ein einfaches `git pull vorlage main` scheitert mit den Standard-Einstellungen von git, sobald beide Seiten eigene Commits haben.
 
 1. Remote einrichten (einmalig): `git remote add vorlage <URL der Vorlage>`. Bei einem Klon der Vorlage stattdessen `git remote rename origin vorlage`.
 2. Nur bei „Use this template“, einmalig direkt nach dem Anlegen: GitHub legt das neue Repo ohne gemeinsame Historie mit der Vorlage an. Dieser Merge übernimmt nur die Historie, keine Dateien:

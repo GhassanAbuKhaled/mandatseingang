@@ -65,7 +65,7 @@ runOrFail(
   '`supabase start`',
   'supabase',
   ['start'],
-  'Läuft ein anderes Supabase auf denselben Ports (55421 bis 55424)? Beenden Sie es mit `supabase stop`.',
+  'Läuft ein anderes Supabase auf denselben Ports (55431 bis 55434)? Beenden Sie es mit `supabase stop`.',
 );
 ok('Supabase lokal gestartet');
 
@@ -106,8 +106,8 @@ ok('.env.local geschrieben');
 ok('.env.admin.local geschrieben (geheimer Schlüssel, nur für Seed und Tests)');
 
 console.log(`
-Demo-Logins: mandant · sachbearbeitung · partner
-  E-Mail: <name>@demo.local, Passwort: Demo-Passwort-2026 (nur lokal)
+Demo-Logins: mara · sven · paula
+  E-Mail: <name>@musterkanzlei.test, Passwort: Demo-Passwort-2026 (nur lokal)
 
 Als Nächstes:
   npm run dev

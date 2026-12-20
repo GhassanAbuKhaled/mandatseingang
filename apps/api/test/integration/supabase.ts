@@ -8,13 +8,13 @@ export const TEST_USERS = {
   // Hat sich selbst eine Rolle in user_metadata geschrieben (darf jeder Benutzer): zählt nicht.
   ohneRolle: {
     id: '00000000-0000-4000-8000-0000000000f1',
-    email: 'ohne-rolle@demo.local',
+    email: 'ohne-rolle@musterkanzlei.test',
     appMetadata: {},
     userMetadata: { name: 'Ohne Rolle', role: 'partner' },
   },
   unbekannteRolle: {
     id: '00000000-0000-4000-8000-0000000000f2',
-    email: 'unbekannte-rolle@demo.local',
+    email: 'unbekannte-rolle@musterkanzlei.test',
     appMetadata: { role: 'chef' },
     userMetadata: { name: 'Unbekannte Rolle' },
   },

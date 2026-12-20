@@ -19,7 +19,7 @@ export function AnmeldenSeite() {
   if (!session.signIn) {
     return (
       <Card className="mx-auto flex w-full max-w-md flex-col gap-3">
-        <title>Anmelden – Prototyp-Starter</title>
+        <title>Anmelden – Mandatseingang</title>
         <h1 className="m-0 text-[28px] font-heading tracking-[-0.02em]">Rolle wählen</h1>
         <p className="m-0 text-[15px] text-muted-2">
           Wählen Sie oben eine Rolle, um die Demo als diese Person zu sehen.
@@ -52,7 +52,7 @@ export function AnmeldenSeite() {
 
   return (
     <Card aria-labelledby="anmelden-titel" className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <title>Anmelden – Prototyp-Starter</title>
+      <title>Anmelden – Mandatseingang</title>
       <div className="flex flex-col gap-2">
         <h1
           id="anmelden-titel"
@@ -61,9 +61,9 @@ export function AnmeldenSeite() {
           Anmelden
         </h1>
         <p className="m-0 text-[15px] leading-relaxed text-muted-2">
-          Melden Sie sich mit einem lokalen Demo-Konto an: <Code>mandant@demo.local</Code>,{' '}
-          <Code>sachbearbeitung@demo.local</Code> oder <Code>partner@demo.local</Code>. Das Passwort
-          nennt <Code>npm run setup</Code>.
+          Melden Sie sich mit einem lokalen Demo-Konto an: <Code>mara@musterkanzlei.test</Code>,{' '}
+          <Code>sven@musterkanzlei.test</Code> oder <Code>paula@musterkanzlei.test</Code>. Das
+          Passwort nennt <Code>npm run setup</Code>.
         </p>
       </div>
       {meldung && (
