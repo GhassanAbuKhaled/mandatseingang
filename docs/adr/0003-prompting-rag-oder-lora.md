@@ -11,7 +11,7 @@ Für KI-Funktionen gibt es drei Wege, ein Modell an eine Aufgabe anzupassen. Ohn
 Immer in dieser Reihenfolge, und nach jedem Schritt messen:
 
 1. **Prompting.** Klare Anweisung, Beispiele, Ausgabeformat. Jede Antwort läuft über `generateChecked` und wird gegen ein Schema geprüft.
-2. **RAG (Suche im eigenen Wissen)** für Wissen, das sich ändert. Die Antwort zeigt ihre Quellen, damit ein Mensch sie nachprüfen kann. Bausteine: `packages/ai` (BM25, Vektor, hybrid) und das Wissen des Produkts in `wissen/` (kommt mit den Produkt-Tasks). Die Suchqualität misst `npm run eval:suche`.
+2. **RAG (Suche im eigenen Wissen)** für Wissen, das sich ändert. Die Antwort zeigt ihre Quellen, damit ein Mensch sie nachprüfen kann. Bausteine: `packages/ai` (BM25, Vektor, hybrid) und das Wissen des Produkts in `wissen/` (Gesetzesauszüge sowie fiktive Leitfäden und Musterfälle). Die Suchqualität misst `npm run eval:suche`.
 3. **LoRA-Fine-Tuning** für festes Verhalten (z. B. Klassifikation, Ton, Format) und wenn ein kleines offenes Modell im eigenen Haus oder in der EU laufen soll, weil die Daten das Haus nicht verlassen dürfen (z. B. Mandatsgeheimnis). `openai-compatible` ist der Anbieter dafür.
 
 Erst wenn Prompting und RAG gemessen nicht reichen, kommt LoRA in Frage. Ein Fine-Tuning ohne Auswertung auf ungesehenen Daten gilt nicht als Ergebnis.

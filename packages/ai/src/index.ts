@@ -15,5 +15,13 @@ export { tokenize } from './retrieval/tokenize.ts';
 export { Bm25Retriever } from './retrieval/bm25.ts';
 export { VectorRetriever } from './retrieval/vector.ts';
 export { HybridRetriever } from './retrieval/hybrid.ts';
-export { parsePassage } from './retrieval/passage.ts';
+export { istPassagenDatei, parsePassage } from './retrieval/passage.ts';
 export { evaluate, type EvalCase, type EvalReport } from './eval/evaluate.ts';
+export {
+  jsonPfadZu,
+  messungJson,
+  messungMarkdown,
+  messungTabelle,
+  standBerlin,
+  type Messung,
+} from './eval/messung.ts';

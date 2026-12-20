@@ -23,6 +23,13 @@ describe('loadPassages', () => {
     expect((await loadPassages(ordner)).map((p) => p.id)).toEqual(['eins', 'zwei']);
   });
 
+  it('überspringt Dokumentation mit Großbuchstaben-Namen (QUELLEN.md, README.md)', async () => {
+    await writeFile(join(ordner, 'a.md'), passage('eins'));
+    await writeFile(join(ordner, 'QUELLEN.md'), '# Quellen\n\nKein Kopfbereich.\n');
+    await writeFile(join(ordner, 'README.md'), '# Hinweis\n');
+    expect((await loadPassages(ordner)).map((p) => p.id)).toEqual(['eins']);
+  });
+
   it('lehnt doppelte IDs mit deutscher Meldung ab und nennt beide Dateien', async () => {
     await writeFile(join(ordner, 'erste.md'), passage('gleich'));
     await writeFile(join(ordner, 'zweite.md'), passage('gleich', 'Anderer Inhalt'));

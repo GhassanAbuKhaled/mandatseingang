@@ -1,0 +1,13 @@
+{
+  "stand": "2026-12-20",
+  "faelle": 20,
+  "passagen": 37,
+  "k": 3,
+  "ergebnisse": [
+    {
+      "methode": "bm25",
+      "hitAt3": 0.7,
+      "mrr": 0.67875
+    }
+  ]
+}

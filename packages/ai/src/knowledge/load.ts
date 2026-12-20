@@ -1,12 +1,15 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { EvalCase } from '../eval/evaluate.ts';
-import { parsePassage } from '../retrieval/passage.ts';
+import { istPassagenDatei, parsePassage } from '../retrieval/passage.ts';
 import type { Passage } from '../retrieval/types.ts';
 
-/** Liest alle `*.md`-Dateien eines Ordners (nach Dateiname sortiert). IDs müssen eindeutig sein. */
+/**
+ * Liest alle Passagen eines Ordners (`*.md`, nach Dateiname sortiert; Dokumentation wie
+ * `QUELLEN.md` bleibt außen vor, siehe `istPassagenDatei`). IDs müssen eindeutig sein.
+ */
 export async function loadPassages(dir: string): Promise<Passage[]> {
-  const names = (await readdir(dir)).filter((n) => n.endsWith('.md')).sort();
+  const names = (await readdir(dir)).filter(istPassagenDatei).sort();
   const passages = await Promise.all(
     names.map(async (n) => parsePassage(n, await readFile(join(dir, n), 'utf8'))),
   );

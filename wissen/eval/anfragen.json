@@ -1,0 +1,122 @@
+[
+  {
+    "id": "energie-1",
+    "rechtsgebiet": "energierecht",
+    "anfrage": "Heute kam per Zustellungsurkunde ein Beschluss der Bundesnetzagentur, der unsere Netzentgelte ab nächstem Jahr deutlich kürzt. Wir halten die Berechnung für falsch. Wie lange haben wir Zeit, uns zu wehren, und wo reichen wir das ein?",
+    "erwartet": ["enwg-78", "enwg-75", "lf-netzentgelt-beschwerde"]
+  },
+  {
+    "id": "energie-2",
+    "rechtsgebiet": "energierecht",
+    "anfrage": "Wir wollen auf einer ehemaligen Ackerfläche Photovoltaik bauen. Der örtliche Stromnetzbetreiber reagiert seit Monaten kaum und hat uns bis heute nicht gesagt, wann und wie es mit dem Anschluss weitergeht. Muss er uns überhaupt ans Netz nehmen?",
+    "erwartet": ["eeg-8", "lf-netzanschluss-streit", "mf-solarpark-anschluss"]
+  },
+  {
+    "id": "energie-3",
+    "rechtsgebiet": "energierecht",
+    "anfrage": "Für unseren neuen Batteriespeicher hat der Netzbetreiber den Anschluss abgelehnt. Im Schreiben steht nur ein Satz, das Netz sei voll. Darf er das so einfach, ohne uns zu erklären, was ausgebaut werden müsste?",
+    "erwartet": ["enwg-17", "lf-netzanschluss-streit"]
+  },
+  {
+    "id": "energie-4",
+    "rechtsgebiet": "energierecht",
+    "anfrage": "Ich wohne zur Miete in einem Mehrfamilienhaus und der hiesige Stromversorger will mich nicht mehr zu seinen normalen Haushaltspreisen beliefern. Muss der Grundversorger nicht jeden Haushalt nehmen?",
+    "erwartet": ["enwg-36"]
+  },
+  {
+    "id": "vergabe-1",
+    "rechtsgebiet": "vergaberecht",
+    "anfrage": "Gestern Abend hat uns die ausschreibende Stelle gemailt, dass wir leer ausgehen und ein anderes Unternehmen den Zuschlag bekommen soll. Ab wann darf die Stelle den Vertrag mit dem anderen Unternehmen unterschreiben?",
+    "erwartet": ["gwb-134", "lf-vergabe-wartefrist", "mf-zuschlag-information"]
+  },
+  {
+    "id": "vergabe-2",
+    "rechtsgebiet": "vergaberecht",
+    "anfrage": "In den Unterlagen einer Ausschreibung wird ein Referenzprojekt verlangt, das praktisch nur ein einziger Wettbewerber vorweisen kann. Wir möchten das beanstanden. Worauf müssen wir achten, damit wir hinterher nicht zu spät dran sind?",
+    "erwartet": ["gwb-160", "lf-vergabe-ruege"]
+  },
+  {
+    "id": "vergabe-3",
+    "rechtsgebiet": "vergaberecht",
+    "anfrage": "Die Stadt hat einen großen Reinigungsauftrag ohne jede Ausschreibung direkt einer Firma gegeben. Wir haben das erst Wochen später durch einen Zeitungsartikel erfahren. Lässt sich der Vertrag noch angreifen?",
+    "erwartet": ["gwb-135", "gwb-160"]
+  },
+  {
+    "id": "vergabe-4",
+    "rechtsgebiet": "vergaberecht",
+    "anfrage": "Unser Angebot wurde rausgeworfen, weil angeblich ein Nachweis fehlte. Wir haben uns schriftlich beschwert, aber die Vergabestelle schreibt zurück, sie bleibe bei ihrer Entscheidung. Was können wir jetzt noch tun?",
+    "erwartet": ["gwb-160", "mf-bieter-ausgeschlossen", "lf-vergabe-ruege"]
+  },
+  {
+    "id": "arbeit-1",
+    "rechtsgebiet": "arbeitsrecht",
+    "anfrage": "Nach elf Jahren in der Firma hat mir mein Chef wegen einer Umstrukturierung gekündigt, und zwar schon zum Ende des nächsten Monats. Ist das nicht viel zu kurzfristig?",
+    "erwartet": ["bgb-622", "lf-kuendigung-klagefrist"]
+  },
+  {
+    "id": "arbeit-2",
+    "rechtsgebiet": "arbeitsrecht",
+    "anfrage": "Am Freitag lag die Kündigung in meinem Briefkasten. Ein Kollege meint, ich müsse mich sehr schnell wehren. Wie viel Zeit habe ich, um vor Gericht zu gehen?",
+    "erwartet": ["kschg-4", "lf-kuendigung-klagefrist"]
+  },
+  {
+    "id": "arbeit-3",
+    "rechtsgebiet": "arbeitsrecht",
+    "anfrage": "Wir sind ein mittelständischer Hersteller und müssen nach einem Einbruch der Aufträge mehrere Leute in der Fertigung entlassen. Nach welchen Kriterien müssen wir aussuchen, wen es trifft?",
+    "erwartet": ["kschg-1", "lf-kuendigung-arbeitgeber", "mf-betriebsbedingte-kuendigung"]
+  },
+  {
+    "id": "arbeit-4",
+    "rechtsgebiet": "arbeitsrecht",
+    "anfrage": "Ich arbeite seit sieben Wochen in meinem neuen Job und habe jetzt mit nur zwei Wochen Vorlauf die Kündigung bekommen. Darf der Arbeitgeber das, und genieße ich schon Kündigungsschutz?",
+    "erwartet": ["bgb-622", "kschg-1"]
+  },
+  {
+    "id": "datenschutz-1",
+    "rechtsgebiet": "datenschutzrecht",
+    "anfrage": "Einem unserer Außendienstler wurde der Firmenlaptop aus dem Auto gestohlen. Darauf waren Kundenlisten mit Adressen und Telefonnummern, die Festplatte war nicht verschlüsselt. Müssen wir das irgendwo anzeigen und bis wann?",
+    "erwartet": ["dsgvo-33", "lf-datenpanne-72h", "dsgvo-34"]
+  },
+  {
+    "id": "datenschutz-2",
+    "rechtsgebiet": "datenschutzrecht",
+    "anfrage": "Ein früherer Angestellter fordert per Brief alles, was wir über ihn gespeichert haben, einschließlich Kopien seiner gesamten E-Mails. Wie schnell müssen wir reagieren und müssen wir wirklich alles herausgeben?",
+    "erwartet": ["dsgvo-15", "dsgvo-12", "mf-auskunft-ex-mitarbeiter"]
+  },
+  {
+    "id": "datenschutz-3",
+    "rechtsgebiet": "datenschutzrecht",
+    "anfrage": "Der Dienstleister, der unseren Onlineshop betreibt, hat uns heute informiert, dass Unbekannte in seine Server eingedrungen sind. Dort liegen auch unsere Bestellungen mit Namen und Lieferadressen. Was müssen wir jetzt veranlassen?",
+    "erwartet": ["dsgvo-33", "lf-datenpanne-72h", "mf-hackerangriff"]
+  },
+  {
+    "id": "gesellschaft-1",
+    "rechtsgebiet": "gesellschaftsrecht",
+    "anfrage": "Mir gehören 30 Prozent einer GmbH. Der Geschäftsführer weigert sich seit Wochen, mir die Buchhaltung und die Verträge mit einer Schwesterfirma zu zeigen. Habe ich darauf einen Anspruch?",
+    "erwartet": ["gmbhg-51a", "mf-gesellschafter-auskunft", "lf-gesellschafterstreit"]
+  },
+  {
+    "id": "gesellschaft-2",
+    "rechtsgebiet": "gesellschaftsrecht",
+    "anfrage": "Wir möchten unseren Geschäftsführer absetzen, der gleichzeitig Mitgesellschafter ist. Wer entscheidet darüber eigentlich, und was brauchen wir dafür?",
+    "erwartet": ["gmbhg-46", "lf-gesellschafterstreit"]
+  },
+  {
+    "id": "gesellschaft-3",
+    "rechtsgebiet": "gesellschaftsrecht",
+    "anfrage": "Wir sind drei Gründer und wollen untereinander schriftlich festhalten, wer bei einem Ausstieg seine Anteile wem anbieten muss und welche Informationen jeder von uns bekommt. Worauf sollten wir achten?",
+    "erwartet": ["lf-gesellschafterstreit", "gmbhg-51a", "gmbhg-46"]
+  },
+  {
+    "id": "sonstiges-1",
+    "rechtsgebiet": "sonstiges",
+    "anfrage": "Ich würde gern ein Erstgespräch mit Ihnen vereinbaren. Was kostet so ein Termin bei Ihnen und welche Unterlagen soll ich mitbringen?",
+    "erwartet": ["lf-mandatsannahme"]
+  },
+  {
+    "id": "sonstiges-2",
+    "rechtsgebiet": "sonstiges",
+    "anfrage": "Ich habe ein Schreiben mit einer Frist bekommen und weiß nicht, ab wann die eigentlich zählt – ab dem Datum oben auf dem Brief oder ab dem Tag, an dem er bei mir ankam?",
+    "erwartet": ["lf-fristennotiz"]
+  }
+]

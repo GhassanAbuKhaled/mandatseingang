@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePassage } from '../src/index.ts';
+import { istPassagenDatei, parsePassage } from '../src/index.ts';
 
 const raw = `---
 id: route-anlegen
@@ -42,5 +42,15 @@ describe('parsePassage', () => {
     expect(() => parsePassage('y.md', '---\nid: a\ndokument: d\ntitel: t\nart: x\n---\n')).toThrow(
       /y\.md.*Text/,
     );
+  });
+});
+
+describe('istPassagenDatei', () => {
+  it('nimmt Markdown-Dateien und lässt Dokumentation in Großbuchstaben aus', () => {
+    expect(istPassagenDatei('gwb-134.md')).toBe(true);
+    expect(istPassagenDatei('/wissen/lf-vergabe-ruege.md')).toBe(true);
+    expect(istPassagenDatei('QUELLEN.md')).toBe(false);
+    expect(istPassagenDatei('/wissen/README.md')).toBe(false);
+    expect(istPassagenDatei('notiz.txt')).toBe(false);
   });
 });

@@ -6,3 +6,7 @@ playwright-report
 test-results
 packages/contract/src/schema.d.ts
 packages/contract/src/spec.generated.ts
+# Wissensbasis: Gesetzestexte stehen wörtlich darin; Prettier würde Aufzählungen und Absätze umbauen
+wissen/*.md
+# erzeugt von npm run eval:suche -- --schreiben docs/messung-suche.md
+docs/messung-suche.md

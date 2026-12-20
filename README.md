@@ -41,7 +41,7 @@ Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandant
 | `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                    |
 | `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)          |
 | `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                 |
-| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Wissen folgt mit dem Produkt) |
+| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Hit@3, MRR)                   |
 | `npm run format`                       | Prettier                                                             |
 
 ## Aufbau
@@ -55,6 +55,7 @@ Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandant
 | `apps/web`          | React-App: Platzhalter-Startseite, Anmeldung                             |
 | `supabase`          | Migrationen (Rollen), lokale Konfiguration (Ports 5543x)                 |
 | `scripts`           | Setup, Demo-Benutzer, Supabase-Prüfung, Suchmessung, Bundle-Prüfung      |
+| `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))             |
 | `e2e`               | Playwright-Tests                                                         |
 | `docs`              | Entscheidungen, Checkliste, Review-Protokoll                             |
 

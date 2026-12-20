@@ -7,6 +7,15 @@ function unquote(value: string): string {
   return m?.[2] ?? value;
 }
 
+/**
+ * Gehört die Datei zur Wissensbasis? Ja für `*.md`; nein für Dokumentation mit Namen in
+ * Großbuchstaben wie `QUELLEN.md` oder `README.md`. Pfade sind erlaubt (z. B. aus `import.meta.glob`).
+ */
+export function istPassagenDatei(pfad: string): boolean {
+  const name = pfad.split('/').pop() ?? '';
+  return name.endsWith('.md') && !/^[A-Z0-9_-]+\.md$/.test(name);
+}
+
 /** Liest eine Markdown-Datei mit einfachem Kopfbereich (`schlüssel: wert`) zwischen `---`-Zeilen. */
 export function parsePassage(fileName: string, raw: string): Passage {
   const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/.exec(
