@@ -64,6 +64,8 @@ test('Mara stellt eine Anfrage, Sven korrigiert sie', async ({ page }) => {
   await expect(page.getByText('Testmodus (regelbasiert)')).toBeVisible();
   const quellen = page.getByRole('region', { name: 'Gefundene Quellen' });
   await expect(quellen.getByRole('article').first()).toBeVisible();
+  // Das Datum aus dem Text wird als Frist erkannt.
+  await expect(page.getByRole('list', { name: 'Fristen' })).toContainText('20.01.2027');
   expect(await quellen.getByRole('article').count()).toBeGreaterThanOrEqual(1);
 
   await page.getByRole('button', { name: 'Korrigieren' }).click();
@@ -97,9 +99,10 @@ test('Paula leitet die aufgezeichnete Anfrage weiter und exportiert Trainingsdat
   await expect(page).toHaveURL(url);
   await expect(page.getByText(HERKUNFT_0142)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Weiterleiten' }).click();
+  const entscheidung = page.getByRole('region', { name: 'Entscheidung' });
+  await entscheidung.getByRole('button', { name: 'Weiterleiten' }).click();
   await page.getByLabel('Weiterleiten an').selectOption({ label: 'Sven Sachbearbeiter' });
-  await page.getByRole('button', { name: 'Weiterleiten' }).last().click();
+  await entscheidung.getByRole('button', { name: 'Weiterleiten' }).click();
   await expect(
     page.getByText('Weitergeleitet an Sven Sachbearbeiter', { exact: true }),
   ).toBeVisible();
@@ -125,9 +128,10 @@ test('Paula leitet die aufgezeichnete Anfrage weiter und exportiert Trainingsdat
 test('Demo zurücksetzen stellt genau die sieben Beispiele wieder her', async ({ page }) => {
   // Zustand ändern: eine Anfrage ablehnen und eine neue stellen.
   await page.getByRole('link', { name: BETREFF_0142 }).click();
-  await page.getByRole('button', { name: 'Ablehnen' }).click();
+  const entscheidung = page.getByRole('region', { name: 'Entscheidung' });
+  await entscheidung.getByRole('button', { name: 'Ablehnen' }).click();
   await page.getByLabel('Begründung (Pflicht)').fill('Kein Mandat in diesem Bereich');
-  await page.getByRole('button', { name: 'Ablehnen' }).last().click();
+  await entscheidung.getByRole('button', { name: 'Ablehnen' }).click();
   await expect(page.getByText('Abgelehnt', { exact: true }).first()).toBeVisible();
   await alsRolle(page, 'Mandantin');
   await page.getByRole('textbox', { name: 'Betreff' }).fill(BETREFF_NEU);
@@ -150,7 +154,7 @@ test('Demo zurücksetzen stellt genau die sieben Beispiele wieder her', async ({
   const nummern: string[] = [];
   for (const href of hrefs) {
     await page.goto(`/${href}`);
-    const nummer = page.getByText(/^A-2026-\d{4}$/);
+    const nummer = page.getByRole('main').getByText(/^A-2026-\d{4}$/);
     await expect(nummer).toBeVisible();
     nummern.push((await nummer.textContent()) ?? '');
   }

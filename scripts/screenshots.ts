@@ -12,9 +12,8 @@ const bau = spawnSync('npm', ['run', 'build:demo'], { stdio: 'inherit' });
 if (bau.status !== 0) process.exit(bau.status ?? 1);
 
 const server = spawn(
-  'npx',
+  './node_modules/.bin/vite',
   [
-    'vite',
     'preview',
     '--config',
     'apps/web/vite.config.ts',
@@ -24,7 +23,7 @@ const server = spawn(
     String(PORT),
     '--strictPort',
   ],
-  { stdio: 'ignore' },
+  { stdio: 'ignore', detached: true },
 );
 
 async function warteAufServer() {
@@ -53,7 +52,10 @@ try {
     // Eingang als Paula (Demo-Start).
     await page.goto(`${BASIS}/`);
     await page.getByRole('table', { name: 'Eingang' }).getByRole('row').nth(7).waitFor();
+    // Höheres Fenster, damit Kopf, Demo-Tour, Zähler und alle sieben Zeilen im Bild sind.
+    await page.setViewportSize({ width: 1440, height: 1400 });
     await page.screenshot({ path: `${AUSGABE}/eingang.png` });
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     // Detail von A-2026-0142 mit aufgezeichnetem KI-Vorschlag.
     await page
@@ -77,5 +79,6 @@ try {
     await browser.close();
   }
 } finally {
-  server.kill();
+  // Eigene Prozessgruppe: beendet auch Kindprozesse, der Port ist danach frei.
+  if (server.pid) process.kill(-server.pid);
 }
