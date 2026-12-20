@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from '../src/lib/api.ts';
-import { createDemoBackend, DEMO_STORAGE_KEY } from '../src/lib/demo-backend.ts';
+import { createDemoBackend, DEMO_STORAGE_KEY, demoStorageKey } from '../src/lib/demo-backend.ts';
 import { mandant, memoryStorage, partner } from './helpers.tsx';
 
 function clientFor(backend: ReturnType<typeof createDemoBackend>, user = mandant) {
@@ -19,7 +19,7 @@ describe('Demo-Backend (echte Hono-App im Browser)', () => {
     expect(await titles(backend)).toEqual(['Ideen für den ersten Kundentermin sammeln']);
   });
 
-  it('legt eine Notiz an und speichert sie unter prototyp-demo-v1', async () => {
+  it('legt eine Notiz an und speichert sie unter prototyp-demo-v1:<Basis-Pfad>', async () => {
     const storage = memoryStorage();
     const backend = createDemoBackend(storage);
     const { response } = await clientFor(backend).POST('/notizen', {
@@ -27,7 +27,7 @@ describe('Demo-Backend (echte Hono-App im Browser)', () => {
     });
     expect(response.status).toBe(201);
     expect(await titles(backend)).toHaveLength(2);
-    expect(DEMO_STORAGE_KEY).toBe('prototyp-demo-v1');
+    expect(DEMO_STORAGE_KEY).toBe('prototyp-demo-v1:/');
     expect(storage.getItem(DEMO_STORAGE_KEY)).toContain('Neue Idee');
   });
 
@@ -37,6 +37,17 @@ describe('Demo-Backend (echte Hono-App im Browser)', () => {
       body: { titel: 'Bleibt', inhalt: '' },
     });
     expect(await titles(createDemoBackend(storage))).toHaveLength(2);
+  });
+
+  it('trennt den Zustand zweier Demos mit verschiedenem Basis-Pfad auf derselben Origin', async () => {
+    expect(demoStorageKey('/demo-a/')).toBe('prototyp-demo-v1:/demo-a/');
+    const storage = memoryStorage();
+    await clientFor(createDemoBackend(storage, '/demo-a/')).POST('/notizen', {
+      body: { titel: 'Nur in Demo A', inhalt: '' },
+    });
+    expect(await titles(createDemoBackend(storage, '/demo-a/'))).toHaveLength(2);
+    expect(await titles(createDemoBackend(storage, '/demo-b/'))).toHaveLength(1);
+    expect(storage.getItem(demoStorageKey('/demo-b/')) ?? '').not.toContain('Nur in Demo A');
   });
 
   it('setzt mit reset() auf den Seed zurück', async () => {

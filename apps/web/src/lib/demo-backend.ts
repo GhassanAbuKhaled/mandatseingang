@@ -9,7 +9,15 @@ import {
   type Persistence,
 } from 'api';
 
-export const DEMO_STORAGE_KEY = 'prototyp-demo-v1';
+/**
+ * Schlüssel des Demo-Zustands im localStorage, je Basis-Pfad des Builds (`VITE_BASE`): Mehrere
+ * Demos auf derselben Origin (z. B. `<konto>.github.io/<repo>/`) teilen sich sonst den Zustand.
+ */
+export const demoStorageKey = (basePath: string = import.meta.env.BASE_URL) =>
+  `prototyp-demo-v1:${basePath}`;
+
+/** Schlüssel dieses Builds. */
+export const DEMO_STORAGE_KEY = demoStorageKey();
 
 export interface DemoBackend {
   /** Beantwortet Anfragen mit der echten Hono-App: gleiche Routen, `can()` und Prüfungen wie der Server. */
@@ -19,14 +27,14 @@ export interface DemoBackend {
   users: readonly AuthUser[];
 }
 
-function storagePersistence(storage: Storage): Persistence<MemoryState> {
+function storagePersistence(storage: Storage, key: string): Persistence<MemoryState> {
   return {
     // Ungeprüft: createMemoryStore verwirft kaputte oder alte Daten und startet mit dem Seed.
     load: () => {
-      const raw = storage.getItem(DEMO_STORAGE_KEY);
+      const raw = storage.getItem(key);
       return raw === null ? undefined : JSON.parse(raw);
     },
-    save: (state) => storage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state)),
+    save: (state) => storage.setItem(key, JSON.stringify(state)),
   };
 }
 
@@ -39,10 +47,16 @@ function browserStorage(): Storage | undefined {
   }
 }
 
-/** Demo-Backend im Browser: Zustand in `storage` (Standard: localStorage), Anmeldung per Rollenwechsel. */
-export function createDemoBackend(storage: Storage | undefined = browserStorage()): DemoBackend {
+/**
+ * Demo-Backend im Browser: Zustand in `storage` (Standard: localStorage) unter dem Schlüssel des
+ * Basis-Pfads (Standard: der des Builds), Anmeldung per Rollenwechsel.
+ */
+export function createDemoBackend(
+  storage: Storage | undefined = browserStorage(),
+  basePath: string = import.meta.env.BASE_URL,
+): DemoBackend {
   const memory = createMemoryStore({
-    persistence: storage ? storagePersistence(storage) : undefined,
+    persistence: storage ? storagePersistence(storage, demoStorageKey(basePath)) : undefined,
   });
   // Wie `createAiProvider` für `recorded`, nur ohne Node-Konfiguration: Aufzeichnungen kommen im Produkt dazu.
   const ai = new RecordedProvider({}, new MockProvider(() => ({})));

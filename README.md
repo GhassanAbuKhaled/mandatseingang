@@ -18,7 +18,7 @@ Die Demo (`npm run dev:demo`) braucht nur Node.
 4. Route in `apps/api/src/routes/`, Oberfläche in `apps/web/src`, Tests dazu. Mit KI-Werkzeugen wie Claude Code bauen; die Regeln stehen in `AGENTS.md`.
 5. `npm run check`, dann Pull Request öffnen. Die CI prüft Tests, Vertrag und Geheimnisse.
 
-`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://localhost:3000`). Anleitungen für Route, Rolle und Vertrag stehen in [`wissen/`](wissen/).
+`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar). Anleitungen für Route, Rolle und Vertrag stehen in [`wissen/`](wissen/).
 
 **Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
 
@@ -59,7 +59,7 @@ Drei Benutzer, Passwort `Demo-Passwort-2026`: `mandant@demo.local`, `sachbearbei
 
 ## Demo-Modus
 
-Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage`, und statt einer Anmeldung wechselt man die Rolle. Die KI antwortet mit dem Mock-Anbieter. So entsteht die statische Demo für GitHub Pages.
+Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage` (Schlüssel `prototyp-demo-v1:<Basis-Pfad>`, damit sich zwei Demos auf derselben Adresse nicht vermischen), und statt einer Anmeldung wechselt man die Rolle. Die KI nutzt den Anbieter `recorded`: aufgezeichnete Antworten, sonst regelbasierter Mock (in der Vorlage ohne Aufzeichnungen). So entsteht die statische Demo für GitHub Pages.
 
 ## CI und Freigaben
 

@@ -29,7 +29,7 @@ const TERMINAL: readonly TerminalZeile[] = [
   { art: 'hinweis', text: 'Demo-Logins: mandant · sachbearbeitung · partner' },
   { art: 'befehl', text: 'npm run dev' },
   { art: 'ausgabe', text: '→ Web  http://localhost:5173' },
-  { art: 'ausgabe', text: '→ API  http://localhost:3000' },
+  { art: 'ausgabe', text: '→ API  http://127.0.0.1:3000' },
 ];
 
 type Health = { status: 'ok'; ki: string };
@@ -215,16 +215,17 @@ export function StartSeite() {
                 : { art: 'gut', text: `aktiv: ${ki}` },
             )}
           >
-            Anbieter austauschbar: mock, Claude oder ein eigenes Modell in der EU. Jede Antwort wird
-            geprüft.
+            Anbieter austauschbar: mock, recorded, Claude oder ein eigenes Modell in der EU. Jede
+            Antwort wird geprüft.
           </Baustein>
           <Baustein
             icon={Search}
             titel="Suche (RAG)"
-            pfad="packages/ai · pgvector"
+            pfad="packages/ai · pgvector folgt"
             status={<StatusText art="gut">bereit</StatusText>}
           >
-            <Code>retrieve()</Code> findet passende Textstellen per Stichwort, Vektor oder beidem.
+            <Code>retrieve()</Code> findet passende Textstellen per Stichwort; Vektor- und
+            Hybridsuche sind vorbereitet.
           </Baustein>
           <Baustein
             icon={GitBranch}
@@ -232,8 +233,8 @@ export function StartSeite() {
             pfad=".github/workflows"
             status={<StatusText art="gut">{`${CI_PRUEFUNGEN.length} Prüfungen`}</StatusText>}
           >
-            Tests, Vertrag, Datenbank, E2E und Geheimnis-Scan bei jedem Push. Live erst nach
-            Freigabe.
+            Tests, Vertrag, Datenbank, E2E und Geheimnis-Scan bei jedem Pull Request und auf main.
+            Live erst nach Freigabe.
           </Baustein>
         </div>
       </section>

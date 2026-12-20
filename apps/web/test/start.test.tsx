@@ -35,6 +35,28 @@ describe('Startseite (Demo-Modus)', () => {
     ).toBeInTheDocument();
   });
 
+  it('behauptet nur, was die Vorlage heute kann', () => {
+    renderApp('/');
+    // BM25 läuft; Vektor- und Hybridsuche sind Bausteine, pgvector kommt erst später.
+    const suche = baustein('Suche (RAG)');
+    expect(suche).toHaveTextContent(
+      'retrieve() findet passende Textstellen per Stichwort; Vektor- und Hybridsuche sind vorbereitet.',
+    );
+    expect(within(suche).getByText('packages/ai · pgvector folgt')).toBeInTheDocument();
+    // Die CI läuft bei Pull Requests und auf main, nicht bei jedem Push.
+    expect(baustein('CI und Freigaben')).toHaveTextContent('bei jedem Pull Request und auf main');
+    expect(baustein('KI-Schicht')).toHaveTextContent(
+      'Anbieter austauschbar: mock, recorded, Claude oder ein eigenes Modell in der EU.',
+    );
+  });
+
+  it('nennt im Terminal dieselbe API-Adresse wie npm run setup (Server bindet 127.0.0.1)', () => {
+    renderApp('/');
+    const terminal = screen.getByText(/^Terminal:/).closest('figure') as HTMLElement;
+    expect(terminal).toHaveTextContent('http://127.0.0.1:3000');
+    expect(terminal).not.toHaveTextContent('localhost:3000');
+  });
+
   it('meldet „nicht erreichbar“, wenn /api/health nicht antwortet', async () => {
     const { backend } = recordingBackend();
     const store = createDemoSession({
