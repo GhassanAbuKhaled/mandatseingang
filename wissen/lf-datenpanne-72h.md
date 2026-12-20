@@ -1,7 +1,7 @@
 ---
 id: lf-datenpanne-72h
 dokument: Leitfäden der Musterkanzlei
-titel: Datenpanne – Meldung binnen 72 Stunden
+titel: Datenpanne – Meldung unverzüglich, möglichst binnen 72 Stunden
 abschnitt: Datenschutzrecht
 art: leitfaden
 ---

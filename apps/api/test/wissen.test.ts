@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Bm25Retriever, type EvalCase, type Passage } from '@plattform/ai';
@@ -146,6 +147,54 @@ describe('Wissensbasis (wissen/)', () => {
       .map((p) => ({ id: p.id, woerter: woerter(ohneFiktivZeile(p.text)).length }))
       .filter((x) => x.woerter < 80 || x.woerter > 200);
     expect(ausserhalb).toEqual([]);
+  });
+});
+
+/**
+ * SHA-256 des Textes (ohne Kopfbereich) jeder Gesetzespassage. Die Texte sind wörtlich aus den
+ * amtlichen Quellen übernommen (wissen/QUELLEN.md). Schlägt der Test fehl, wurde ein Gesetzestext
+ * verändert: erst gegen die amtliche Quelle prüfen, dann den Hash hier bewusst aktualisieren.
+ */
+const GESETZ_SHA256: Record<string, string> = {
+  'bgb-622': 'f6a3f75d5cb0f28679b865bc9dc21000dbea38ceba6f56c41806955e0c861d06',
+  'dsgvo-12': '40d69c524814f425030edb2aa1e9fad66f451dafd96848d477b64bdd043fe78a',
+  'dsgvo-15': '661892650e7975901b3f980c37ebb7e6758b4548d39ebd6abd092739e10c1daa',
+  'dsgvo-33': '740b03647dd2af39749fa9a5dc6c2595149f0f50864db35158a2b6cc94cbf04e',
+  'dsgvo-34': '54e275532d2f87a1a9d60b27a0810a307c39e837e815effb24812d9044ae363c',
+  'eeg-8': 'f80af985e754a28a9dd51a9c0f8dd2b539321abc446a1f8eb2492e00ddde29cb',
+  'enwg-17': 'cc6db78a99d72f40ff8c065e4e44135755199bb782c706b71472493c803b63a2',
+  'enwg-21': '735db5a99f6f13ddf5f5119d2385313af1aea0ac40a3f6c4a17ff2e3b8b9fb0e',
+  'enwg-36': '30299d99a934592dd4330e09badab87881b76473f250ff186f66bae05d0692c8',
+  'enwg-75': '82706e45941c8c11f3c11b5e4be21eb385b65a4fde89ee834414f3dc44846f8b',
+  'enwg-78': 'e4089c4541680a1a90b6db762be59cc55b8d839f8df1f471cf8dc40e3369f2bc',
+  'gmbhg-46': 'd1f6796cd28f39161ccf1ae75b1d64f07b973158d1a4911c441c3a23cf55bbdf',
+  'gmbhg-51a': '353fdd29e3b712ceb1ddd9c6839c1c68faa922287cbd7828f156113e451b7ef6',
+  'gwb-134': 'be53e32e2034a6beca2c85f2c89d5aa8e21469994f1f2d2ee3cc0902e0b4804d',
+  'gwb-135': '9b107f225b34b53ff6b609fda3d44ac154abdb2139453f3b49c9f96d2b399024',
+  'gwb-160': 'a8cbe92739da417f10926afe56070eedbd535558b73beae0a81502b7944cb6a3',
+  'kschg-1': '81fd8a9c0142e9692ccecdfc24003ee6d433b371c47346d519b61beaf7632739',
+  'kschg-4': 'c3629589d74fd1232f5d0a3186cc62383a6e0872b12dd21fbea21efa9ea38bf4',
+};
+
+const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+describe('Gesetzestexte sind gegen Handänderungen gesichert', () => {
+  let gesetze: Passage[] = [];
+
+  beforeAll(async () => {
+    gesetze = (await loadPassages(WISSEN)).filter((p) => p.art === 'gesetz');
+  });
+
+  it('jede Gesetzespassage hat einen hinterlegten Hash und umgekehrt', () => {
+    expect(gesetze.map((p) => p.id).sort()).toEqual(Object.keys(GESETZ_SHA256).sort());
+  });
+
+  it('kein Gesetzestext weicht vom geprüften Stand ab', () => {
+    const geaendert = gesetze.filter((p) => sha256(p.text) !== GESETZ_SHA256[p.id]);
+    expect(
+      geaendert.map((p) => p.id),
+      'Gesetzestext geändert – gegen die amtliche Quelle prüfen, dann GESETZ_SHA256 anpassen',
+    ).toEqual([]);
   });
 });
 

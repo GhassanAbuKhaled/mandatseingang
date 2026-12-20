@@ -2,7 +2,7 @@
 id: eeg-8
 dokument: Gesetz für den Ausbau erneuerbarer Energien (Erneuerbare-Energien-Gesetz - EEG 2023)
 titel: § 8 EEG 2023 – Anschluss
-abschnitt: Auszug: Abs. 1, 4, 5 und 6
+abschnitt: Auszug: Abs. 1, 4, 5, 6 und Abs. 7 Sätze 1, 4 und 6
 art: gesetz
 quelle_url: https://www.gesetze-im-internet.de/eeg_2014/__8.html
 ---
@@ -25,3 +25,12 @@ quelle_url: https://www.gesetze-im-internet.de/eeg_2014/__8.html
 4. einen nachvollziehbaren und detaillierten Voranschlag der Kosten, die den Anlagenbetreibern durch den Netzanschluss entstehen; dieser Kostenvoranschlag umfasst nur die Kosten, die durch die technische Herstellung des Netzanschlusses entstehen, und insbesondere nicht die Kosten für die Gestattung der Nutzung fremder Grundstücke für die Verlegung der Netzanschlussleitung,
 5. die zur Erfüllung der Pflichten nach § 9 Absatz 1 bis 2 erforderlichen Informationen.
 Wenn Netzbetreiber Anschlussbegehrenden im Fall von Anlagen nach Absatz 1 Satz 2 die Information nach Satz 1 Nummer 3 nicht fristgerecht übermitteln, können die Anlagen unter Einhaltung der für die Ausführung eines Netzanschlusses maßgeblichen Regelungen auch ohne die Anwesenheit des Netzbetreibers angeschlossen werden. Übermitteln Netzbetreiber Anschlussbegehrenden im Fall von Anlagen nach Absatz 1 Satz 2 nicht innerhalb der Frist nach Satz 1 die Information, dass der bereits bestehende Netzanschluss technisch noch nicht als Verknüpfungspunkt geeignet ist, so können die Anlagen unter Einhaltung der für die Ausführung eines Netzanschlusses maßgeblichen Regelungen an dem bestehenden Verknüpfungspunkt des Grundstücks nach Absatz 1 Satz 2 angeschlossen werden. Das Recht der Anlagenbetreiber nach § 10 Absatz 1 bleibt auch dann unberührt, wenn der Netzbetreiber den Kostenvoranschlag nach Satz 1 Nummer 4 übermittelt hat.
+
+(7) Abweichend von Absatz 5 sowie Absatz 6 Satz 1 sind für Netzanschlussbegehren, einschließlich Begehren auf Änderung oder Erweiterung der Anlagen zur Erhöhung der insgesamt installierten Leistung bis zu dem in Absatz 1 Satz 2 genannten Schwellenwert, nach Absatz 1 Satz 2 ab dem 1. Januar 2025 die Sätze 2 bis 6 anzuwenden. […]
+Netzbetreiber müssen Anschlussbegehrenden nach Eingang des Anschlussbegehrens unverzüglich, spätestens innerhalb von einem Monat, mit dem Ergebnis ihrer Netzverträglichkeitsprüfung die folgenden spezifischen Informationen übermitteln:
+1. einen Zeitplan für die unverzügliche Herstellung des Netzanschlusses mit allen erforderlichen Arbeitsschritten,
+2. auf Verlangen alle Informationen, die der Anschlussbegehrende für die Prüfung nach Absatz 1 bis 3 benötigt, sowie die für die Netzverträglichkeitsprüfung erforderlichen Netzdaten,
+3. die Information, ob bei der Herstellung des Netzanschlusses der Anlage die Anwesenheit des Netzbetreibers erforderlich ist; wenn der Netzbetreiber die Anwesenheit ausnahmsweise für erforderlich hält, ist dies einfach und verständlich anhand des Einzelfalls zu begründen,
+4. einen nachvollziehbaren und detaillierten Voranschlag der Kosten, die durch den Netzanschluss entstehen; dieser Kostenvoranschlag umfasst nur die Kosten, die durch die technische Herstellung des Netzanschlusses entstehen, und insbesondere nicht die Kosten für die Gestattung der Nutzung fremder Grundstücke für die Verlegung der Netzanschlussleitung,
+5. die Informationen über die zur Erfüllung der Pflichten nach § 9 Absatz 1 bis 2 notwendige Ausstattung.
+[…] Im Übrigen ist Absatz 6 Satz 2 und 3 entsprechend mit der Maßgabe anzuwenden, dass für die fristgerechte Übermittlung die in Satz 4 geregelte Frist von einem Monat maßgeblich ist. […]
