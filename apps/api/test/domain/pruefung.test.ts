@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { normalize, pruefeTriage, zaehlePruefungen } from '../../src/domain/pruefung.ts';
+import {
+  MIN_ZITAT,
+  normalize,
+  pruefeTriage,
+  vergleichstext,
+  zaehlePruefungen,
+  zitatPosition,
+} from '../../src/domain/pruefung.ts';
 import { triageAntwortSchema, type TriageAntwort } from '../../src/domain/triage-schema.ts';
 
 const text = `Sehr geehrte Damen und Herren,
@@ -36,6 +43,28 @@ describe('normalize', () => {
     expect(normalize('A – B — C')).toBe('A - B - C');
     expect(normalize('eins\n\n zwei\t\u00a0drei')).toBe('eins zwei drei');
     expect(normalize('Gru\u0308ße')).toBe('Grüße');
+  });
+});
+
+describe('zitatPosition (gemeinsame Regel für Prüfung und Markierung im Web)', () => {
+  const t = vergleichstext(text);
+
+  it('liefert die Position des ersten Vorkommens an Wortgrenzen in der Vergleichsform', () => {
+    const z = vergleichstext('die „Information“\n erhalten');
+    expect(zitatPosition(z, t)).toBe(t.indexOf('die "Information" erhalten'));
+  });
+
+  it('überspringt Vorkommen mitten in einem Wort und findet ein späteres an Wortgrenzen', () => {
+    expect(zitatPosition('Rand', 'Randnotiz und Rand')).toBe(14);
+    expect(zitatPosition('Rand', 'Randnotiz')).toBe(-1);
+  });
+
+  it('liefert -1, wenn das Zitat fehlt', () => {
+    expect(zitatPosition('gibt es nicht', t)).toBe(-1);
+  });
+
+  it('die Mindestlänge ist 8 Zeichen', () => {
+    expect(MIN_ZITAT).toBe(8);
   });
 });
 

@@ -29,22 +29,26 @@ export function normalize(text: string): string {
 }
 
 /** Vergleichsform des Texts, wie das Modell ihn im Prompt sah. */
-const vergleichstext = (text: string) => normalize(sanitizeForPrompt(text));
+export const vergleichstext = (text: string) => normalize(sanitizeForPrompt(text));
 
 /** Kürzere Zitate belegen nichts (ein Buchstabe oder ein Wortrest stünde fast überall). */
-const MIN_ZITAT = 8;
+export const MIN_ZITAT = 8;
 
 const istWortzeichen = (zeichen: string | undefined) =>
   zeichen !== undefined && /[\p{L}\p{N}]/u.test(zeichen);
 
-/** Kommt `zitat` in `text` vor, ohne mitten in einem Wort zu beginnen oder zu enden? */
-function anWortgrenzen(zitat: string, text: string): boolean {
+/**
+ * Position des ersten Vorkommens von `zitat` in `text`, das nicht mitten in einem Wort beginnt
+ * oder endet; sonst -1. Beide in Vergleichsform (`vergleichstext`). Dieselbe Regel nutzt das Web
+ * für die Markierungen im Anfragetext.
+ */
+export function zitatPosition(zitat: string, text: string): number {
   for (let i = text.indexOf(zitat); i !== -1; i = text.indexOf(zitat, i + 1)) {
     const anfang = !(istWortzeichen(text[i - 1]) && istWortzeichen(zitat[0]));
     const ende = !(istWortzeichen(zitat.at(-1)) && istWortzeichen(text[i + zitat.length]));
-    if (anfang && ende) return true;
+    if (anfang && ende) return i;
   }
-  return false;
+  return -1;
 }
 
 /**
@@ -55,7 +59,7 @@ function zitatFehler(zitat: string, text: string): string | null {
   const z = vergleichstext(zitat);
   if ([...z].length < MIN_ZITAT)
     return `Zitat zu kurz (mindestens ${MIN_ZITAT} Zeichen): "${zitat}"`;
-  return anWortgrenzen(z, text) ? null : `Zitat nicht im Anfragetext gefunden: "${zitat}"`;
+  return zitatPosition(z, text) !== -1 ? null : `Zitat nicht im Anfragetext gefunden: "${zitat}"`;
 }
 
 /** Alle Quellen-IDs der Antwort (`quellen` und `fristen[].quelleId`), ohne Doppelte. */

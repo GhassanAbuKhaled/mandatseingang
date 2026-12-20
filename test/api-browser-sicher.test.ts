@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importGraph, nodeModule } from './import-graph.ts';
@@ -61,4 +61,38 @@ describe('api: Domänendateien sind browser-sicher', () => {
       ).toEqual([]);
     },
   );
+});
+
+// Das Web (auch ohne Demo) importiert gemeinsame Regeln über `api/browser`: Zitat-Regel,
+// Entscheidungsregeln, Stichtag. Dieser Einstieg darf weder Node-Code noch die App oder die
+// Speicher erreichen (sonst landen API und Speicher im Bundle des Supabase-Modus).
+const BROWSER = resolve(import.meta.dirname, '../apps/api/src/browser.ts');
+
+describe('api: Einstieg browser.ts (Paket-Export api/browser) ist browser-sicher und schlank', () => {
+  it('ist als Paket-Export api/browser eingetragen', () => {
+    const pkg = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, '../apps/api/package.json'), 'utf8'),
+    ) as { exports: Record<string, string> };
+    expect(pkg.exports['./browser']).toBe('./src/browser.ts');
+  });
+
+  const { dateien, module } = importGraph(BROWSER, { eigenePakete: true });
+
+  it('importiert weder node:-Module noch SDK, Server-Einstiege oder supabase-js', () => {
+    expect(nodeModule(module)).toEqual([]);
+    expect(
+      [...module].filter((m) =>
+        /^@supabase\/|^@hono\/|^hono|^@anthropic-ai\/|^@plattform\/ai\/(server|node)$/.test(m),
+      ),
+    ).toEqual([]);
+  });
+
+  it('erreicht weder die App noch Routen, Speicher oder Anmeldung', () => {
+    const verboten = [...dateien].filter((d) =>
+      /\/apps\/api\/src\/(app|server|ai|deps)\.ts$|\/apps\/api\/src\/(routes|store|middleware|auth)\//.test(
+        d,
+      ),
+    );
+    expect(verboten).toEqual([]);
+  });
 });

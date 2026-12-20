@@ -7,7 +7,7 @@ export const KLASSIFIKATION_SYSTEM =
   'Antworten Sie nur mit JSON mit den Feldern rechtsgebiet und dringlichkeit.';
 
 /** Diese Entscheidungen legen eine Einordnung fest; `ablehnen` sagt über sie nichts aus. */
-const MIT_EINORDNUNG: readonly Aktion[] = ['annehmen', 'korrigieren', 'weiterleiten'];
+export const MIT_EINORDNUNG: readonly Aktion[] = ['annehmen', 'korrigieren', 'weiterleiten'];
 
 /**
  * Taugt die Entscheidung als Trainingsbeispiel? Nur `annehmen`, `korrigieren` und `weiterleiten`,
