@@ -18,26 +18,45 @@ export function parseStatusEnv(text) {
   return values;
 }
 
+/** Schlüssel, die `buildEnvLocal` selbst aus dem Supabase-Status setzt. */
+const MANAGED_KEYS = [
+  'SUPABASE_URL',
+  'SUPABASE_PUBLISHABLE_KEY',
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_PUBLISHABLE_KEY',
+];
+
 /**
  * Baut den Inhalt von `.env.local` (API und Web) aus dem Status des lokalen Supabase.
  * Der geheime Schlüssel steht bewusst nicht darin: Der API-Prozess lädt diese Datei.
+ * Zeilen `NAME=Wert` des bisherigen Inhalts (`existing`) mit anderen Schlüsseln, z. B.
+ * `ANTHROPIC_API_KEY` oder `AI_PROVIDER`, bleiben erhalten.
  * @param {Record<string, string>} status
+ * @param {string} [existing]
  * @returns {string}
  */
-export function buildEnvLocal(status) {
+export function buildEnvLocal(status, existing = '') {
   const missing = ['API_URL', 'PUBLISHABLE_KEY'].filter((name) => !status[name]);
   if (missing.length > 0) {
     throw new Error(`Im Status von Supabase fehlen: ${missing.join(', ')}`);
   }
   const url = status.API_URL;
   const publishableKey = status.PUBLISHABLE_KEY;
+  const kept = existing.split(/\r?\n/).filter((line) => {
+    const name = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line)?.[1];
+    return name !== undefined && !MANAGED_KEYS.includes(name);
+  });
+  const hasProvider = kept.some((line) => /^\s*AI_PROVIDER=/.test(line));
   return [
     '# Lokal, nicht einchecken. Erzeugt von `npm run setup` aus `supabase status -o env`.',
+    '# Achtung: `npm run setup` setzt die lokale Datenbank zurück (`supabase db reset`).',
+    '# Eigene Einträge (z. B. ANTHROPIC_API_KEY, AI_PROVIDER) bleiben beim erneuten Setup erhalten.',
     `SUPABASE_URL=${url}`,
     `SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
     `VITE_SUPABASE_URL=${url}`,
     `VITE_SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
-    'AI_PROVIDER=mock',
+    ...(hasProvider ? [] : ['AI_PROVIDER=mock']),
+    ...kept,
     '',
   ].join('\n');
 }

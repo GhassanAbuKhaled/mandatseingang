@@ -15,10 +15,18 @@ if (!url || !secretKey) {
   process.exit(1);
 }
 
+let hostname;
+try {
+  hostname = new URL(url).hostname;
+} catch {
+  console.error(`SUPABASE_URL ist keine gültige Adresse: ${url}`);
+  process.exit(1);
+}
+
 // Das Demo-Passwort steht im Repository: Gegen ein anderes als das lokale Supabase nie ausführen.
-if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
+if (!['127.0.0.1', 'localhost'].includes(hostname)) {
   console.error(
-    `Abgebrochen: SUPABASE_URL zeigt auf ${new URL(url).hostname}. Die Demo-Benutzer mit öffentlichem Passwort dürfen nur im lokalen Supabase (127.0.0.1 oder localhost) angelegt werden.`,
+    `Abgebrochen: SUPABASE_URL zeigt auf ${hostname}. Die Demo-Benutzer mit öffentlichem Passwort dürfen nur im lokalen Supabase (127.0.0.1 oder localhost) angelegt werden.`,
   );
   process.exit(1);
 }

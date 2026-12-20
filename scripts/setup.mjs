@@ -1,7 +1,8 @@
 // Richtet alles für die lokale Entwicklung ein. Aufruf: npm run setup
-// Mehrfach ausführbar. Zeigt bei einem Fehler, was zu tun ist.
+// Mehrfach ausführbar. ACHTUNG: setzt die lokale Datenbank zurück (`supabase db reset`).
+// Zeigt bei einem Fehler, was zu tun ist.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from './lib/env.mjs';
 
 const ok = (text) => console.log(`✓ ${text}`);
@@ -71,10 +72,20 @@ ok('Supabase lokal gestartet');
 // Seed und Tests); beide nicht eingecheckt.
 const status = runOrFail('`supabase status`', 'supabase', ['status', '-o', 'env'], undefined);
 const statusValues = parseStatusEnv(status.stdout);
-writeFileSync('.env.local', buildEnvLocal(statusValues));
-writeFileSync('.env.admin.local', buildEnvAdmin(statusValues), { mode: 0o600 });
+// Beide Dateien nur für den Besitzer lesbar (0600), auch wenn sie schon existierten. Eigene Einträge
+// in .env.local (z. B. ANTHROPIC_API_KEY) bleiben erhalten.
+function writePrivate(file, content) {
+  writeFileSync(file, content, { mode: 0o600 });
+  chmodSync(file, 0o600);
+}
+const existingLocal = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : '';
+writePrivate('.env.local', buildEnvLocal(statusValues, existingLocal));
+writePrivate('.env.admin.local', buildEnvAdmin(statusValues));
 
 // 4. Datenbank neu aufbauen und Demo-Benutzer anlegen.
+console.log(
+  'Hinweis: Setup setzt die lokale Datenbank zurück (`supabase db reset`); lokale Daten gehen verloren.',
+);
 runOrFail(
   '`supabase db reset`',
   'supabase',
@@ -98,4 +109,4 @@ Demo-Logins: mandant · sachbearbeitung · partner
 Als Nächstes:
   npm run dev
   → Web http://localhost:5173
-  → API http://localhost:3000`);
+  → API http://127.0.0.1:3000`);

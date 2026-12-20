@@ -29,13 +29,33 @@ describe('parseStatusEnv', () => {
 
 describe('buildEnvLocal', () => {
   const text = buildEnvLocal(parseStatusEnv(STATUS));
+  const lines = text.split('\n');
 
   it('enthält die fünf Variablen für API und Web mit den Werten aus dem Status', () => {
-    expect(text).toContain('SUPABASE_URL=http://127.0.0.1:55421\n');
-    expect(text).toContain('SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy\n');
-    expect(text).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421\n');
-    expect(text).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy\n');
-    expect(text).toContain('AI_PROVIDER=mock\n');
+    // Zeilenweise: `VITE_…`-Zeilen dürfen die unpräfixierten nicht miterfüllen.
+    expect(lines).toContain('SUPABASE_URL=http://127.0.0.1:55421');
+    expect(lines).toContain('SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
+    expect(lines).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421');
+    expect(lines).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
+    expect(lines).toContain('AI_PROVIDER=mock');
+  });
+
+  it('nennt im Kopf, dass das Setup die lokale Datenbank zurücksetzt', () => {
+    expect(lines[1]).toContain('supabase db reset');
+  });
+
+  it('behält fremde Schlüssel (ANTHROPIC_API_KEY, AI_PROVIDER) und ersetzt die verwalteten', () => {
+    const next = buildEnvLocal(
+      parseStatusEnv(STATUS),
+      '# alt\nSUPABASE_URL=http://alt\nVITE_SUPABASE_URL=http://alt\nAI_PROVIDER=claude\nANTHROPIC_API_KEY=sk-dummy\n',
+    ).split('\n');
+    expect(next).toContain('ANTHROPIC_API_KEY=sk-dummy');
+    expect(next).toContain('AI_PROVIDER=claude');
+    expect(next).not.toContain('AI_PROVIDER=mock');
+    expect(next).toContain('SUPABASE_URL=http://127.0.0.1:55421');
+    expect(next).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421');
+    expect(next).not.toContain('SUPABASE_URL=http://alt');
+    expect(next.filter((l) => l.startsWith('SUPABASE_URL='))).toHaveLength(1);
   });
 
   it('beginnt mit dem deutschen Hinweis und verrät nicht mehr als nötig', () => {

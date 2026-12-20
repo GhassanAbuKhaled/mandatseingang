@@ -27,8 +27,9 @@ function start() {
       stores: createSupabaseStores(options),
       corsOrigin: config.corsOrigin,
     });
-    serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
-      console.log(`API läuft auf http://localhost:${port}`);
+    // Nur lokal erreichbar: Die Demo-Anmeldung darf nicht im LAN offenstehen.
+    serve({ fetch: app.fetch, port: config.port, hostname: '127.0.0.1' }, ({ port }) => {
+      console.log(`API läuft auf http://127.0.0.1:${port}`);
     });
   });
 }
