@@ -20,7 +20,15 @@ export function createSupabaseAuth(opts: SupabaseOptions): AuthProvider {
   return {
     async authenticate(bearerToken) {
       if (!bearerToken) return null;
-      const { data, error } = await client.auth.getClaims(bearerToken);
+      // Bei manipulierten Köpfen wirft getClaims statt eines AuthError z. B. einen TypeError (alg
+      // fehlt oder ist keine Zeichenkette), Error("Invalid alg claim") oder eine DOMException aus
+      // crypto.subtle (alg passt nicht zum Schlüssel): ein ungültiges Token, kein Serverfehler.
+      const result = await client.auth.getClaims(bearerToken).catch((thrown: unknown) => {
+        if (isAuthRetryableFetchError(thrown)) throw thrown;
+        return null;
+      });
+      if (!result) return null;
+      const { data, error } = result;
       // Supabase nicht erreichbar ist kein "nicht angemeldet": als Fehler (500) weitergeben.
       if (isAuthRetryableFetchError(error)) throw error;
       if (error || !data) return null;

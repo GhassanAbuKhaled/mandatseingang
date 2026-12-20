@@ -86,6 +86,21 @@ describe('Anmeldung über Supabase', () => {
     expect(res.status).toBe(401);
   });
 
+  // Die kid ist öffentlich (JWKS). Ein anderer alg passt nicht zum Schlüssel: getClaims wirft dann
+  // keinen AuthError (Error „Invalid alg claim“ bzw. DOMException), die API muss trotzdem 401 sagen.
+  it.each(['PS256', 'RS256'])('Token mit echter kid, aber alg %s: 401', async (alg) => {
+    const [kopf, payload, signature] = tokens.partner.split('.');
+    const { kid } = JSON.parse(Buffer.from(kopf!, 'base64url').toString('utf8')) as { kid: string };
+    const falscherKopf = Buffer.from(JSON.stringify({ alg, kid, typ: 'JWT' })).toString(
+      'base64url',
+    );
+    const res = await app.request('/api/me', {
+      headers: { authorization: `Bearer ${falscherKopf}.${payload}.${signature}` },
+    });
+    expect(res.status).toBe(401);
+    await expectContract(res, 'getMe');
+  });
+
   it('Selbstregistrierung ist abgeschaltet', async () => {
     const { data, error } = await anonClient().auth.signUp({
       email: 'neu@demo.local',
