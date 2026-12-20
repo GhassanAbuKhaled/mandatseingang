@@ -7,6 +7,7 @@ export type EntscheidungNeu = components['schemas']['EntscheidungNeu'];
 export const REGEL_KORRIGIEREN = 'Für „korrigieren“ fehlt Rechtsgebiet oder Dringlichkeit.';
 export const REGEL_ABLEHNEN = 'Für „ablehnen“ ist eine Begründung nötig.';
 export const REGEL_WEITERLEITEN = 'Für „weiterleiten“ fehlt eine gültige Person aus der Kanzlei.';
+export const REGEL_AN_NUR_WEITERLEITEN = 'Ein Ziel („an“) gibt es nur beim Weiterleiten.';
 
 /** Meldung bei einer zweiten Entscheidung (409). */
 export const BEREITS_ENTSCHIEDEN = 'Diese Anfrage ist bereits entschieden.';

@@ -12,7 +12,10 @@ import {
   entschiedeneWerte,
   istOffen,
   kiEinordnung,
+  REGEL_ABLEHNEN,
+  REGEL_AN_NUR_WEITERLEITEN,
   REGEL_KORRIGIEREN,
+  REGEL_WEITERLEITEN,
   STATUS_NACH_AKTION,
   wirksameEinordnung,
 } from '../domain/regeln.ts';
@@ -355,6 +358,19 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
           // Wie der Trigger in Supabase: vor dem Auffüllen, korrigieren braucht eine eigene Angabe.
           if (input.aktion === 'korrigieren' && !input.rechtsgebiet && !input.dringlichkeit) {
             throw new Error(REGEL_KORRIGIEREN);
+          }
+          // Wie die Check-Constraints und der Trigger: Ziel nur beim Weiterleiten, und dann eine
+          // Person der Kanzlei; ablehnen braucht eine Begründung.
+          if (input.aktion !== 'weiterleiten' && input.an)
+            throw new Error(REGEL_AN_NUR_WEITERLEITEN);
+          if (
+            input.aktion === 'weiterleiten' &&
+            !personen.some((p) => p.id === input.an && p.rolle !== 'mandant')
+          ) {
+            throw new Error(REGEL_WEITERLEITEN);
+          }
+          if (input.aktion === 'ablehnen' && !input.begruendung?.trim()) {
+            throw new Error(REGEL_ABLEHNEN);
           }
           const a = finde(input.anfrageId);
           if (!a) throw new Error(`Anfrage ${input.anfrageId} nicht gefunden.`);

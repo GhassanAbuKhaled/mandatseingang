@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  REGEL_ABLEHNEN,
+  REGEL_AN_NUR_WEITERLEITEN,
+  REGEL_WEITERLEITEN,
+} from '../src/domain/regeln.ts';
 import type { TriageErgebnis } from '../src/domain/triage.ts';
 import {
   createMemoryStore,
@@ -288,6 +293,26 @@ describe('Memory-Store: vorher und übernommene Werte im selben Schritt wie die 
     );
     expect(memory.state().entscheidungen).toEqual([]);
   });
+
+  it.each([
+    ['weiterleiten an einen Mandanten', 'weiterleiten', { an: mara.id }, REGEL_WEITERLEITEN],
+    ['weiterleiten an eine unbekannte Person', 'weiterleiten', { an: 'x' }, REGEL_WEITERLEITEN],
+    ['weiterleiten ohne Ziel', 'weiterleiten', { an: null }, REGEL_WEITERLEITEN],
+    ['`an` bei annehmen', 'annehmen', { an: sven.id }, REGEL_AN_NUR_WEITERLEITEN],
+    ['ablehnen ohne Begründung', 'ablehnen', { begruendung: null }, REGEL_ABLEHNEN],
+    ['ablehnen mit leerer Begründung', 'ablehnen', { begruendung: '  ' }, REGEL_ABLEHNEN],
+  ] as const)(
+    '%s → Fehler wie in der Datenbank, nichts gespeichert',
+    async (_, aktion, abw, regel) => {
+      const { memory, als, ki } = speicher();
+      const a = await als(mara).anfragen.create(mara.id, eingang);
+      await ki.speichereTriage(a.id, gueltig);
+      await expect(
+        als(paula).entscheidungen.create({ ...entscheide(a.id, aktion), ...abw }),
+      ).rejects.toThrow(regel);
+      expect(memory.state().entscheidungen).toEqual([]);
+    },
+  );
 });
 
 describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)', () => {
