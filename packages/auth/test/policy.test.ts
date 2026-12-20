@@ -24,3 +24,11 @@ describe('template policy', () => {
     expect(can({ role }, action)).toBe(expected);
   });
 });
+
+describe('ROLES', () => {
+  it('ist zur Laufzeit unveränderlich', () => {
+    expect(Object.isFrozen(ROLES)).toBe(true);
+    expect(() => (ROLES as unknown as string[]).push('admin')).toThrow(TypeError);
+    expect(ROLES).toEqual(['mandant', 'sachbearbeitung', 'partner']);
+  });
+});

@@ -9,5 +9,5 @@
     "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.ai.tsbuildinfo"
   },
   "include": ["src", "test"],
-  "exclude": ["src/node.ts", "src/knowledge"]
+  "exclude": ["src/node.ts", "src/knowledge", "test/load.test.ts"]
 }

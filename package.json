@@ -18,7 +18,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "format": "prettier --write .",
     "setup": "node scripts/setup.mjs",
-    "dev": "node --env-file=.env.local scripts/check-supabase.mjs && concurrently -k -n api,web -c blue,green \"tsx watch --env-file=.env.local apps/api/src/server.ts\" \"vite --config apps/web/vite.config.ts\"",
+    "dev": "node --env-file-if-exists=.env.local scripts/check-supabase.mjs && concurrently -k -n api,web -c blue,green \"tsx watch --env-file=.env.local apps/api/src/server.ts\" \"vite --config apps/web/vite.config.ts\"",
     "dev:demo": "VITE_DEMO=true vite --config apps/web/vite.config.ts",
     "build": "vite build --config apps/web/vite.config.ts",
     "eval:suche": "tsx scripts/eval-suche.ts",

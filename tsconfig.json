@@ -5,6 +5,7 @@
     { "path": "./packages/ai" },
     { "path": "./packages/ai/tsconfig.node.json" },
     { "path": "./packages/auth" },
+    { "path": "./packages/auth/tsconfig.test.json" },
     { "path": "./packages/contract" },
     { "path": "./packages/contract/tsconfig.test.json" },
     { "path": "./apps/api" },

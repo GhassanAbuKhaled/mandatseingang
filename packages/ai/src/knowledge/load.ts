@@ -4,10 +4,19 @@ import type { EvalCase } from '../eval/evaluate.ts';
 import { parsePassage } from '../retrieval/passage.ts';
 import type { Passage } from '../retrieval/types.ts';
 
-/** Liest alle `*.md`-Dateien eines Ordners (nach Dateiname sortiert). */
+/** Liest alle `*.md`-Dateien eines Ordners (nach Dateiname sortiert). IDs müssen eindeutig sein. */
 export async function loadPassages(dir: string): Promise<Passage[]> {
   const names = (await readdir(dir)).filter((n) => n.endsWith('.md')).sort();
-  return Promise.all(names.map(async (n) => parsePassage(n, await readFile(join(dir, n), 'utf8'))));
+  const passages = await Promise.all(
+    names.map(async (n) => parsePassage(n, await readFile(join(dir, n), 'utf8'))),
+  );
+  const fundort = new Map<string, string>();
+  passages.forEach((p, i) => {
+    const erste = fundort.get(p.id);
+    if (erste) throw new Error(`Doppelte Passage-ID „${p.id}“ in ${erste} und ${names[i]}.`);
+    fundort.set(p.id, names[i]!);
+  });
+  return passages;
 }
 
 export async function loadEvalCases(file: string): Promise<EvalCase[]> {

@@ -5,6 +5,7 @@ import { createAiProvider } from './ai.ts';
 import { createApp } from './app.ts';
 import { createSupabaseAuth } from './auth/supabase.ts';
 import { loadConfig } from './config.ts';
+import { listenFehlerMeldung } from './server-fehler.ts';
 import { createSupabaseStores } from './store/supabase.ts';
 import { checkSupabase } from './supabase-check.ts';
 
@@ -29,9 +30,16 @@ function start() {
       ai: createAiProvider(config),
       corsOrigin: config.corsOrigin,
     });
-    // Nur lokal erreichbar: Die Demo-Anmeldung darf nicht im LAN offenstehen.
-    serve({ fetch: app.fetch, port: config.port, hostname: '127.0.0.1' }, ({ port }) => {
-      console.log(`API läuft auf http://127.0.0.1:${port}`);
+    // Nur 127.0.0.1: Die lokale Entwicklungs-API soll nicht im LAN erreichbar sein.
+    const server = serve(
+      { fetch: app.fetch, port: config.port, hostname: '127.0.0.1' },
+      ({ port }) => {
+        console.log(`API läuft auf http://127.0.0.1:${port}`);
+      },
+    );
+    server.on('error', (error) => {
+      console.error(listenFehlerMeldung(error, config.port));
+      process.exit(1);
     });
   });
 }

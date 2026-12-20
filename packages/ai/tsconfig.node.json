@@ -8,5 +8,5 @@
     "types": ["node"],
     "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.ai-node.tsbuildinfo"
   },
-  "include": ["src", "../../scripts/eval-suche.ts"]
+  "include": ["src", "test/load.test.ts", "../../scripts/eval-suche.ts"]
 }

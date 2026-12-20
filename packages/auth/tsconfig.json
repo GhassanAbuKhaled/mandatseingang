@@ -4,8 +4,8 @@
     "composite": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
+    "types": [],
     "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.auth.tsbuildinfo"
   },
-  "include": ["src", "test"]
+  "include": ["src"]
 }
