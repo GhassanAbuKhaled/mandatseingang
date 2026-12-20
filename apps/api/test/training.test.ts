@@ -85,13 +85,13 @@ describe('exportTraining', () => {
       kiVorschlag: { rechtsgebiet: 'vergaberecht', dringlichkeit: 'mittel' },
       entschiedenAm: '2026-12-20T10:15:00.000Z',
     });
-    // pseudonymisiert: keine Personen-Kennungen oder Namen aus der Kanzlei
+    // ohne Personen-Kennungen oder Namen der Kanzlei (der Anfragetext selbst bleibt im Wortlaut)
     expect(zeilen[0]).not.toContain(sven.id);
     expect(zeilen[0]).not.toContain(mara.id);
     expect(zeilen[0]).not.toContain('Sven');
   });
 
-  it('annehmen und weiterleiten zählen; ohne gültigen KI-Vorschlag keine Zeile; älteste zuerst', async () => {
+  it('annehmen zählt, weiterleiten nicht; ohne gültigen KI-Vorschlag keine Zeile; älteste zuerst', async () => {
     const { app, uhr } = await makeTriageApp();
     const a = await anlegen(app, mara, beispiel('vorabinformation'));
     const b = await anlegen(app, erika, beispiel('datenpanne'));
@@ -123,13 +123,10 @@ describe('exportTraining', () => {
       .trimEnd()
       .split('\n')
       .map((z) => JSON.parse(z) as Zeile);
-    expect(zeilen.map((z) => [z.meta.anfrageId, z.meta.aktion])).toEqual([
-      [b.id, 'weiterleiten'],
-      [a.id, 'annehmen'],
-    ]);
+    expect(zeilen.map((z) => [z.meta.anfrageId, z.meta.aktion])).toEqual([[a.id, 'annehmen']]);
     expect(JSON.parse(zeilen[0]!.messages[2]!.content)).toEqual({
-      rechtsgebiet: 'datenschutzrecht',
-      dringlichkeit: 'hoch',
+      rechtsgebiet: 'vergaberecht',
+      dringlichkeit: 'mittel',
     });
 
     const leer = await get(ohneKi.app, paula, '/training/export');
@@ -219,6 +216,12 @@ describe('toTrainingLine', () => {
       expect(istTrainingsbeispiel(e)).toBe(false);
       expect(() => toTrainingLine(anfrage, e)).toThrow(/taugt nicht als Trainingsbeispiel/);
     }
+  });
+
+  it('eine Weiterleitung bestätigt keine Einordnung und ist kein Trainingsbeispiel', () => {
+    const e = entscheidung('weiterleiten', vorschlag);
+    expect(istTrainingsbeispiel(e)).toBe(false);
+    expect(() => toTrainingLine(anfrage, e)).toThrow(/taugt nicht als Trainingsbeispiel/);
   });
 
   it('KI-Vorschlag in meta ist der Vorschlag zur Zeit der Entscheidung (vorher)', () => {

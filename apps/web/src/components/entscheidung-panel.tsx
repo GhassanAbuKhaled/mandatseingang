@@ -223,7 +223,7 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
             <strong className="text-[15px] font-semibold">{entscheidungLabel(letzte)}</strong>
             <span className="text-[13px] text-ink-2">
               {letzte.entschiedenVon.name} · {formatDatum(letzte.erstelltAm)}
-              {istTrainingsbeispiel(letzte) && ' · als Trainingsbeispiel gespeichert'}
+              {istTrainingsbeispiel(letzte) && ' · geht in den Trainingsdaten-Export ein'}
             </span>
             {letzte.begruendung && (
               <span className="text-[13px] text-ink-2">Begründung: {letzte.begruendung}</span>
@@ -288,8 +288,8 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
             </p>
           )}
           <p className="m-0 text-[13px] leading-normal text-muted">
-            Jede Entscheidung wird mit Person, Zeit sowie Vorher und Nachher gespeichert und fließt
-            in den Trainingsdaten-Export ein.
+            Jede Entscheidung wird mit Person, Zeit sowie Vorher und Nachher gespeichert;
+            angenommene und korrigierte gehen in den Trainingsdaten-Export ein.
           </p>
         </>
       )}

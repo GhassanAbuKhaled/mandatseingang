@@ -4,7 +4,7 @@ import { kalendertag } from '../domain/stichtag.ts';
 import { istTrainingsbeispiel, toTrainingLine } from '../domain/training.ts';
 import { allow } from '../middleware/auth.ts';
 
-/** Trainingsdaten als JSON Lines: eine Zeile je Entscheidung, die eine Einordnung festlegt. */
+/** Trainingsdaten als JSON Lines: eine Zeile je angenommener oder korrigierter Anfrage. */
 export function trainingRoutes(deps: AppDeps) {
   const now = deps.now ?? (() => new Date());
   return new Hono<AppEnv>().get('/training/export', allow('training:exportieren'), async (c) => {

@@ -243,7 +243,7 @@ describe('Gleichlauf mit dem Memory-Store (Anlegen → Triage → Öffnen → En
     ).toBeUndefined();
   });
 
-  it('Paula exportiert: dieselbe Zeile mit dem KI-Vorschlag zur Zeit der Entscheidung', async () => {
+  it('Paula exportiert: die weitergeleitete Anfrage fehlt, in beiden Speichern gleich', async () => {
     const mem = await anfrageAn(memory, `demo:${paula.id}`, 'GET', '/training/export');
     const sup = await sb(paula, 'GET', '/training/export');
     expect(sup.status).toBe(200);
@@ -255,7 +255,8 @@ describe('Gleichlauf mit dem Memory-Store (Anlegen → Triage → Öffnen → En
       (await expectContract(sup, 'exportTraining')) as string,
       ids.supabase,
     );
-    expect(supZeilen).toHaveLength(1);
+    // Weiterleiten bestätigt keine Einordnung: keine Zeile.
+    expect(supZeilen).toEqual([]);
     expect(supZeilen).toEqual(memZeilen);
   });
 

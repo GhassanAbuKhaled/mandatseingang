@@ -6,11 +6,15 @@ export const KLASSIFIKATION_SYSTEM =
   'Sie ordnen neue Anfragen an die Musterkanzlei einem Rechtsgebiet und einer Dringlichkeit zu. ' +
   'Antworten Sie nur mit JSON mit den Feldern rechtsgebiet und dringlichkeit.';
 
-/** Diese Entscheidungen legen eine Einordnung fest; `ablehnen` sagt über sie nichts aus. */
-export const MIT_EINORDNUNG: readonly Aktion[] = ['annehmen', 'korrigieren', 'weiterleiten'];
+/**
+ * Diese Entscheidungen bestätigen eine Einordnung. `ablehnen` sagt über sie nichts aus, und
+ * `weiterleiten` bestätigt keine: Der Server füllt die Werte dort aus dem KI-Vorschlag, die Person
+ * hat sie nicht geprüft.
+ */
+export const MIT_EINORDNUNG: readonly Aktion[] = ['annehmen', 'korrigieren'];
 
 /**
- * Taugt die Entscheidung als Trainingsbeispiel? Nur `annehmen`, `korrigieren` und `weiterleiten`,
+ * Taugt die Entscheidung als Trainingsbeispiel? Nur `annehmen` und `korrigieren`,
  * nur wenn zur Zeit der Entscheidung ein gültiger KI-Vorschlag vorlag (`vorher` gefüllt; ohne
  * gültigen Vorschlag ist `vorher` leer) und mit vollständiger Einordnung. Maßgeblich ist, was die
  * Person gesehen hat, nicht die heutige Triage.
@@ -28,8 +32,8 @@ export function istTrainingsbeispiel(e: EntscheidungRow): boolean {
 /**
  * Eine Zeile (ohne Zeilenumbruch): Systemnachricht, Anfrage als Nutzernachricht, die endgültige
  * Einordnung der Kanzlei als Antwort; in `meta` der KI-Vorschlag zur Zeit der Entscheidung zum
- * Vergleich. Pseudonymisiert: keine Personen-Kennungen oder Namen der Kanzlei, nur die Kennung der
- * Anfrage.
+ * Vergleich. Ohne Personen-Kennungen der Kanzlei (nur die Kennung der Anfrage); der Anfragetext steht im
+ * Wortlaut da, nicht pseudonymisiert.
  */
 export function toTrainingLine(anfrage: AnfrageRow, e: EntscheidungRow): string {
   if (!istTrainingsbeispiel(e)) {

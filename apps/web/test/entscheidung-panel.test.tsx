@@ -213,11 +213,52 @@ describe('Entscheidung', () => {
     expect(within(panel).getByText(/Sven Sachbearbeiter/)).toBeInTheDocument();
   });
 
+  it('„geht in den Trainingsdaten-Export ein“ nur bei Annehmen und Korrigieren, nicht bei Weiterleiten oder Ablehnen', async () => {
+    const EXPORT_HINWEIS = /geht in den Trainingsdaten-Export ein/;
+    const angenommen = await oeffneAls(sachbearbeitung);
+    await userEvent.click(within(angenommen.panel).getByRole('button', { name: 'Annehmen' }));
+    expect(await within(angenommen.panel).findByText(EXPORT_HINWEIS)).toBeInTheDocument();
+    angenommen.unmount();
+
+    const korrigiert = await oeffneAls(sachbearbeitung);
+    await userEvent.click(within(korrigiert.panel).getByRole('button', { name: 'Korrigieren' }));
+    await userEvent.selectOptions(
+      within(korrigiert.panel).getByRole('combobox', { name: 'Rechtsgebiet' }),
+      'Energierecht',
+    );
+    await userEvent.click(
+      within(korrigiert.panel).getByRole('button', { name: 'Korrigiert annehmen' }),
+    );
+    expect(await within(korrigiert.panel).findByText(EXPORT_HINWEIS)).toBeInTheDocument();
+    korrigiert.unmount();
+
+    const weitergeleitet = await oeffneAls(partner);
+    const { panel } = weitergeleitet;
+    await userEvent.click(within(panel).getByRole('button', { name: 'Weiterleiten' }));
+    const an = within(panel).getByRole('combobox', { name: 'Weiterleiten an' });
+    await within(an).findByRole('option', { name: 'Sven Sachbearbeiter' });
+    await userEvent.selectOptions(an, 'Sven Sachbearbeiter');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Weiterleiten' }));
+    await within(panel).findByText('Weitergeleitet an Sven Sachbearbeiter');
+    expect(within(panel).queryByText(EXPORT_HINWEIS)).not.toBeInTheDocument();
+    weitergeleitet.unmount();
+
+    const abgelehnt = await oeffneAls(sachbearbeitung);
+    await userEvent.click(within(abgelehnt.panel).getByRole('button', { name: 'Ablehnen' }));
+    await userEvent.type(
+      within(abgelehnt.panel).getByRole('textbox', { name: 'Begründung (Pflicht)' }),
+      'Kein Mandat',
+    );
+    await userEvent.click(within(abgelehnt.panel).getByRole('button', { name: 'Ablehnen' }));
+    await within(abgelehnt.panel).findByText('Abgelehnt');
+    expect(within(abgelehnt.panel).queryByText(EXPORT_HINWEIS)).not.toBeInTheDocument();
+  });
+
   it('zeigt den Hinweis zum Speichern der Entscheidung', async () => {
     const { panel } = await oeffneAls(partner);
     expect(
       within(panel).getByText(
-        'Jede Entscheidung wird mit Person, Zeit sowie Vorher und Nachher gespeichert und fließt in den Trainingsdaten-Export ein.',
+        'Jede Entscheidung wird mit Person, Zeit sowie Vorher und Nachher gespeichert; angenommene und korrigierte gehen in den Trainingsdaten-Export ein.',
       ),
     ).toBeInTheDocument();
   });
