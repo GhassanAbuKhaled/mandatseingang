@@ -37,7 +37,9 @@ paths:
       operationId: listAnfragen
       summary: Anfragen auflisten
       description: |
-        Kanzlei: alle Anfragen mit Klassifikation. Mandant:in: nur die eigenen, ohne KI-Felder.
+        Kanzlei: alle Anfragen mit Klassifikation, sortiert nach Dringlichkeit, dann neueste zuerst.
+        Mandant:in: nur die eigenen, ohne KI-Felder, neueste zuerst; Filter nach `rechtsgebiet` oder
+        `dringlichkeit` gibt es nur für die Kanzlei (sonst 403). Unbekannte Filterwerte: 400.
       parameters:
         - name: status
           in: query
@@ -56,7 +58,7 @@ paths:
             $ref: '#/components/schemas/Dringlichkeit'
       responses:
         '200':
-          description: Die Anfragen, sortiert nach Dringlichkeit, dann Eingang (neueste zuerst).
+          description: Die Anfragen.
           content:
             application/json:
               schema:
@@ -65,10 +67,15 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
     post:
       operationId: createAnfrage
       summary: Anfrage stellen
-      description: Nur Mandant:innen. Die Triage startet getrennt über `startTriage`.
+      description: |
+        Nur Mandant:innen. Beim Anlegen läuft die KI-Triage (falls eingerichtet); fällt die KI aus,
+        wird die Anfrage trotzdem gespeichert. Die Antwort ist die Ansicht der Mandant:in (ohne
+        KI-Felder), Status `neu`.
       requestBody:
         required: true
         content:
@@ -97,6 +104,7 @@ paths:
       description: |
         Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):
         ohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.
+        Fremde Anfragen liefern für Mandant:innen 404 (nicht 403), damit nicht erkennbar ist, ob es sie gibt.
       parameters:
         - $ref: '#/components/parameters/AnfrageId'
       responses:
@@ -138,9 +146,10 @@ paths:
       operationId: startTriage
       summary: KI-Triage starten
       description: |
-        Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag. Das Ergebnis
-        wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler` geliefert,
-        nicht als Fehlerstatus. Bereits entschiedene Anfragen: 409.
+        Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das
+        Ergebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`
+        geliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits
+        entschiedene Anfragen: 409. Ohne eingerichtete KI oder Wissensbasis: 503.
       parameters:
         - $ref: '#/components/parameters/AnfrageId'
       responses:
@@ -158,18 +167,23 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /anfragen/{id}/entscheidungen:
     post:
       operationId: createEntscheidung
       summary: Entscheidung erfassen
       description: |
-        Nur Kanzlei. Regeln je `aktion`:
+        Nur Kanzlei; `weiterleiten` nur Partner:innen (sonst 403). Regeln je `aktion`:
         `annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);
-        `korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` und `begruendung` Pflicht;
-        `ablehnen` – `begruendung` Pflicht;
-        `weiterleiten` – `an` (Person der Kanzlei) und `begruendung` Pflicht.
-        Verstöße: 400. Die Anfrage wird dabei angenommen, abgelehnt oder weitergeleitet
-        (`korrigieren` nimmt sie mit den korrigierten Werten an). Bereits entschiedene Anfrage: 409.
+        `korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` (der andere Wert bleibt der
+        Vorschlag der KI);
+        `ablehnen` – `begruendung` Pflicht (nicht nur Leerzeichen);
+        `weiterleiten` – `an` (Person der Kanzlei) Pflicht.
+        `begruendung` ist sonst optional. Verstöße: 400 mit der Regel als `detail`. Die Anfrage
+        wird dabei angenommen, abgelehnt oder weitergeleitet (`korrigieren` nimmt sie mit den
+        korrigierten Werten an; `weiterleiten` setzt `zugewiesenAn`). Jede Entscheidung ist
+        endgültig: Bereits entschiedene Anfrage: 409.
       parameters:
         - $ref: '#/components/parameters/AnfrageId'
       requestBody:
@@ -279,6 +293,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: Ein benötigter Dienst ist nicht eingerichtet (z. B. die KI).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     Health:
       type: object
@@ -306,6 +326,7 @@ components:
           enum: [mandant, sachbearbeitung, partner]
         unternehmen:
           type: string
+          maxLength: 200
           description: Firma der Mandant:in (Vorbelegung im Formular), falls hinterlegt.
     Problem:
       type: object
@@ -410,6 +431,7 @@ components:
           maxLength: 300
         quelleUrl:
           type: string
+          format: uri
         rang:
           type: integer
           minimum: 1
@@ -472,6 +494,7 @@ components:
           description: Alle gefundenen Quellen; die Reihenfolge ergibt Q1 … Qn.
         pruefungen:
           type: object
+          description: Ergebnis der fachlichen Prüfungen – Format, wörtliche Zitate im Anfragetext, Quellen aus der Suche.
           required: [formatGueltig, zitate, quellen]
           properties:
             formatGueltig:

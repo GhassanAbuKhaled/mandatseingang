@@ -60,7 +60,7 @@ export const spec = {
       "get": {
         "operationId": "listAnfragen",
         "summary": "Anfragen auflisten",
-        "description": "Kanzlei: alle Anfragen mit Klassifikation. Mandant:in: nur die eigenen, ohne KI-Felder.\n",
+        "description": "Kanzlei: alle Anfragen mit Klassifikation, sortiert nach Dringlichkeit, dann neueste zuerst.\nMandant:in: nur die eigenen, ohne KI-Felder, neueste zuerst; Filter nach `rechtsgebiet` oder\n`dringlichkeit` gibt es nur für die Kanzlei (sonst 403). Unbekannte Filterwerte: 400.\n",
         "parameters": [
           {
             "name": "status",
@@ -89,7 +89,7 @@ export const spec = {
         ],
         "responses": {
           "200": {
-            "description": "Die Anfragen, sortiert nach Dringlichkeit, dann Eingang (neueste zuerst).",
+            "description": "Die Anfragen.",
             "content": {
               "application/json": {
                 "schema": {
@@ -103,13 +103,16 @@ export const spec = {
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       },
       "post": {
         "operationId": "createAnfrage",
         "summary": "Anfrage stellen",
-        "description": "Nur Mandant:innen. Die Triage startet getrennt über `startTriage`.",
+        "description": "Nur Mandant:innen. Beim Anlegen läuft die KI-Triage (falls eingerichtet); fällt die KI aus,\nwird die Anfrage trotzdem gespeichert. Die Antwort ist die Ansicht der Mandant:in (ohne\nKI-Felder), Status `neu`.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -150,7 +153,7 @@ export const spec = {
       "get": {
         "operationId": "getAnfrage",
         "summary": "Anfrage ansehen",
-        "description": "Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):\nohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.\n",
+        "description": "Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):\nohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.\nFremde Anfragen liefern für Mandant:innen 404 (nicht 403), damit nicht erkennbar ist, ob es sie gibt.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AnfrageId"
@@ -213,7 +216,7 @@ export const spec = {
       "post": {
         "operationId": "startTriage",
         "summary": "KI-Triage starten",
-        "description": "Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag. Das Ergebnis\nwird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler` geliefert,\nnicht als Fehlerstatus. Bereits entschiedene Anfragen: 409.\n",
+        "description": "Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das\nErgebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`\ngeliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits\nentschiedene Anfragen: 409. Ohne eingerichtete KI oder Wissensbasis: 503.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AnfrageId"
@@ -241,6 +244,9 @@ export const spec = {
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -249,7 +255,7 @@ export const spec = {
       "post": {
         "operationId": "createEntscheidung",
         "summary": "Entscheidung erfassen",
-        "description": "Nur Kanzlei. Regeln je `aktion`:\n`annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);\n`korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` und `begruendung` Pflicht;\n`ablehnen` – `begruendung` Pflicht;\n`weiterleiten` – `an` (Person der Kanzlei) und `begruendung` Pflicht.\nVerstöße: 400. Die Anfrage wird dabei angenommen, abgelehnt oder weitergeleitet\n(`korrigieren` nimmt sie mit den korrigierten Werten an). Bereits entschiedene Anfrage: 409.\n",
+        "description": "Nur Kanzlei; `weiterleiten` nur Partner:innen (sonst 403). Regeln je `aktion`:\n`annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);\n`korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` (der andere Wert bleibt der\nVorschlag der KI);\n`ablehnen` – `begruendung` Pflicht (nicht nur Leerzeichen);\n`weiterleiten` – `an` (Person der Kanzlei) Pflicht.\n`begruendung` ist sonst optional. Verstöße: 400 mit der Regel als `detail`. Die Anfrage\nwird dabei angenommen, abgelehnt oder weitergeleitet (`korrigieren` nimmt sie mit den\nkorrigierten Werten an; `weiterleiten` setzt `zugewiesenAn`). Jede Entscheidung ist\nendgültig: Bereits entschiedene Anfrage: 409.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AnfrageId"
@@ -423,6 +429,16 @@ export const spec = {
             }
           }
         }
+      },
+      "ServiceUnavailable": {
+        "description": "Ein benötigter Dienst ist nicht eingerichtet (z. B. die KI).",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -480,6 +496,7 @@ export const spec = {
           },
           "unternehmen": {
             "type": "string",
+            "maxLength": 200,
             "description": "Firma der Mandant:in (Vorbelegung im Formular), falls hinterlegt."
           }
         }
@@ -680,7 +697,8 @@ export const spec = {
             "maxLength": 300
           },
           "quelleUrl": {
-            "type": "string"
+            "type": "string",
+            "format": "uri"
           },
           "rang": {
             "type": "integer",
@@ -787,6 +805,7 @@ export const spec = {
           },
           "pruefungen": {
             "type": "object",
+            "description": "Ergebnis der fachlichen Prüfungen – Format, wörtliche Zitate im Anfragetext, Quellen aus der Suche.",
             "required": [
               "formatGueltig",
               "zitate",

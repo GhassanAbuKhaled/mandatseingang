@@ -47,13 +47,17 @@ export interface paths {
         };
         /**
          * Anfragen auflisten
-         * @description Kanzlei: alle Anfragen mit Klassifikation. Mandant:in: nur die eigenen, ohne KI-Felder.
+         * @description Kanzlei: alle Anfragen mit Klassifikation, sortiert nach Dringlichkeit, dann neueste zuerst.
+         *     Mandant:in: nur die eigenen, ohne KI-Felder, neueste zuerst; Filter nach `rechtsgebiet` oder
+         *     `dringlichkeit` gibt es nur für die Kanzlei (sonst 403). Unbekannte Filterwerte: 400.
          */
         get: operations["listAnfragen"];
         put?: never;
         /**
          * Anfrage stellen
-         * @description Nur Mandant:innen. Die Triage startet getrennt über `startTriage`.
+         * @description Nur Mandant:innen. Beim Anlegen läuft die KI-Triage (falls eingerichtet); fällt die KI aus,
+         *     wird die Anfrage trotzdem gespeichert. Die Antwort ist die Ansicht der Mandant:in (ohne
+         *     KI-Felder), Status `neu`.
          */
         post: operations["createAnfrage"];
         delete?: never;
@@ -73,6 +77,7 @@ export interface paths {
          * Anfrage ansehen
          * @description Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):
          *     ohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.
+         *     Fremde Anfragen liefern für Mandant:innen 404 (nicht 403), damit nicht erkennbar ist, ob es sie gibt.
          */
         get: operations["getAnfrage"];
         put?: never;
@@ -116,9 +121,10 @@ export interface paths {
         put?: never;
         /**
          * KI-Triage starten
-         * @description Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag. Das Ergebnis
-         *     wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler` geliefert,
-         *     nicht als Fehlerstatus. Bereits entschiedene Anfragen: 409.
+         * @description Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das
+         *     Ergebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`
+         *     geliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits
+         *     entschiedene Anfragen: 409. Ohne eingerichtete KI oder Wissensbasis: 503.
          */
         post: operations["startTriage"];
         delete?: never;
@@ -138,13 +144,16 @@ export interface paths {
         put?: never;
         /**
          * Entscheidung erfassen
-         * @description Nur Kanzlei. Regeln je `aktion`:
+         * @description Nur Kanzlei; `weiterleiten` nur Partner:innen (sonst 403). Regeln je `aktion`:
          *     `annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);
-         *     `korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` und `begruendung` Pflicht;
-         *     `ablehnen` – `begruendung` Pflicht;
-         *     `weiterleiten` – `an` (Person der Kanzlei) und `begruendung` Pflicht.
-         *     Verstöße: 400. Die Anfrage wird dabei angenommen, abgelehnt oder weitergeleitet
-         *     (`korrigieren` nimmt sie mit den korrigierten Werten an). Bereits entschiedene Anfrage: 409.
+         *     `korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` (der andere Wert bleibt der
+         *     Vorschlag der KI);
+         *     `ablehnen` – `begruendung` Pflicht (nicht nur Leerzeichen);
+         *     `weiterleiten` – `an` (Person der Kanzlei) Pflicht.
+         *     `begruendung` ist sonst optional. Verstöße: 400 mit der Regel als `detail`. Die Anfrage
+         *     wird dabei angenommen, abgelehnt oder weitergeleitet (`korrigieren` nimmt sie mit den
+         *     korrigierten Werten an; `weiterleiten` setzt `zugewiesenAn`). Jede Entscheidung ist
+         *     endgültig: Bereits entschiedene Anfrage: 409.
          */
         post: operations["createEntscheidung"];
         delete?: never;
@@ -269,6 +278,7 @@ export interface components {
             dokument: string;
             abschnitt?: string;
             auszug: string;
+            /** Format: uri */
             quelleUrl?: string;
             rang: number;
             /** @enum {string} */
@@ -296,6 +306,7 @@ export interface components {
             quellen: string[];
             /** @description Alle gefundenen Quellen; die Reihenfolge ergibt Q1 … Qn. */
             treffer: components["schemas"]["Treffer"][];
+            /** @description Ergebnis der fachlichen Prüfungen – Format, wörtliche Zitate im Anfragetext, Quellen aus der Suche. */
             pruefungen: {
                 formatGueltig: boolean;
                 zitate: {
@@ -453,6 +464,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Ein benötigter Dienst ist nicht eingerichtet (z. B. die KI). */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         AnfrageId: string;
@@ -517,7 +537,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Die Anfragen, sortiert nach Dringlichkeit, dann Eingang (neueste zuerst). */
+            /** @description Die Anfragen. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -528,6 +548,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createAnfrage: {
@@ -631,6 +652,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     createEntscheidung: {
