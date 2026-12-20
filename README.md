@@ -1,103 +1,168 @@
 # Mandatseingang
 
-Aus der Vorlage prototyp-starter erzeugt (geklont, Updates per `git fetch vorlage && git merge vorlage/main`).
+Ein Prototyp für den Posteingang einer Kanzlei: Mandantinnen und Mandanten schildern ihr Anliegen im Freitext, eine KI sortiert vor, und eine Person der Kanzlei entscheidet. Der KI-Vorschlag nennt Rechtsgebiet und Dringlichkeit, Fristen mit wörtlichem Zitat aus der Anfrage und die Quellen aus einer kleinen Wissensbasis. Jede KI-Antwort wird geprüft, bevor jemand sie sieht; was die Prüfung nicht besteht, wird nicht verwendet. Die Musterkanzlei und alle Personen, Firmen und Fälle sind erfunden, nichts hier ist Rechtsberatung.
 
-Prototyp der Musterkanzlei (fiktiv): Mandantinnen reichen Anfragen ein, die Kanzlei entscheidet mit KI-Vorschlägen samt Quellen. Der Stand ist ein Gerüst mit Login, Rollen, Datenvertrag, KI-Bausteinen und CI; die Produktseiten folgen. Die vollständige README kommt mit dem Abschluss des Prototyps. Die Regeln für KI-Codierwerkzeuge stehen in [AGENTS.md](AGENTS.md). Ein Prototyp ist noch kein Produkt: Was vor dem Livegang fehlt, nennt die [Checkliste](docs/prototyp-zu-produktion.md).
+**Live-Demo:** [ghassanabukhaled.github.io/mandatseingang](https://ghassanabukhaled.github.io/mandatseingang/). Sie braucht keine Anmeldung und kein Backend: Die API läuft mit im Browser, und alle Eingaben bleiben dort.
 
-## Voraussetzungen
+![Eingang der Kanzlei: sieben Anfragen, sortiert nach Dringlichkeit, mit Rechtsgebiet, nächster Frist und Status](docs/screenshots/eingang.png)
 
-- Node 24.2 oder neuer (`.nvmrc`)
-- Docker (für das lokale Supabase)
-- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+![Anfrage im Detail: markiertes Zitat im Anfragetext, KI-Vorschlag mit drei bestandenen Prüfungen, Entscheidung und gefundene Quellen](docs/screenshots/anfrage.png)
 
-Die Demo (`npm run dev:demo`) braucht nur Node.
+![Mandantenportal: Formular für eine neue Anfrage und die eigenen Anfragen mit ihrem Status](docs/screenshots/mandant.png)
 
-## Loslegen
+## In 2 Minuten durch die Demo
 
-1. Repo klonen und `npm install`.
-2. `npm run setup` startet alles lokal, auch die Datenbank.
-3. Vertrag zuerst: den neuen Pfad in `packages/contract/openapi.yaml` eintragen, dann `npm run contract:generate`.
-4. Route in `apps/api/src/routes/`, Oberfläche in `apps/web/src`, Tests dazu. Mit KI-Werkzeugen wie Claude Code bauen; die Regeln stehen in `AGENTS.md`.
-5. `npm run check`, dann Pull Request öffnen. Die CI prüft Tests, Vertrag und Geheimnisse.
+1. **Rolle wechseln:** oben rechts. Jede Rolle sieht nur, was sie sehen darf.
+2. **Anfrage stellen:** als Mandantin ein Anliegen im Freitext senden. Die Triage läuft sofort.
+3. **KI-Vorschlag prüfen:** Zitate und Quellen ansehen, dann annehmen, korrigieren oder ablehnen.
+4. **Vertragsprüfung ansehen:** Ein offener Pull Request benennt ein Feld um, die CI wird rot. Der Link folgt, sobald der Pull Request veröffentlicht ist.
 
-`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar).
+## Was die Demo zeigt
 
-**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück, legt die Benutzer an, spielt die sieben Beispiel-Anfragen über die echte API ein und schreibt `.env.local` (API und Web, mit `STICHTAG`, `AI_PROVIDER=recorded` und einem zufälligen `KI_DIENST_PASSWORT`) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für die Seed-Skripte und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
+Der Weg einer Anfrage:
 
-## Lokale Demo-Logins
+1. **Eingang.** Die Mandantin schreibt Betreff und Anliegen. Danach sieht sie nur den Status ihrer eigenen Anfragen, nie die Einschätzung der KI.
+2. **Suche.** Betreff und Text gehen an eine Stichwortsuche (BM25) über 37 Passagen: 18 Gesetzesauszüge im Wortlaut, 11 Leitfäden und 8 Musterfälle der fiktiven Kanzlei. Die fünf besten Treffer gehen mit in den Prompt. Wie gut die Suche findet, ist [gemessen](docs/messung-suche.md): Hit@3 0,70 auf 20 Testanfragen.
+3. **Geprüfter KI-Vorschlag.** Die KI schlägt Rechtsgebiet und Dringlichkeit vor, fasst das Anliegen zusammen, nennt Fristen mit Zitat und Quelle und stellt offene Fragen an die Mandantschaft. In der Detailansicht sind die Zitate im Anfragetext markiert, und jede Quelle zeigt, warum sie gefunden wurde.
+4. **Entscheidung durch einen Menschen.** Sachbearbeitung oder Partnerin nehmen den Vorschlag an, korrigieren ihn oder lehnen die Anfrage mit Begründung ab; an eine Person der Kanzlei weiterleiten darf nur die Partnerin. Je Anfrage gibt es eine Entscheidung. Gespeichert werden Person, Zeit und der KI-Vorschlag, den die Person vor sich hatte.
+5. **Trainingsdaten.** Die Partnerin exportiert die Entscheidungen, zu denen ein gültiger KI-Vorschlag vorlag, als JSON Lines: Anfrage, endgültige Einordnung der Kanzlei und zum Vergleich der KI-Vorschlag. Damit ließe sich später ein kleines eigenes Modell trainieren ([ADR 0003](docs/adr/0003-prompting-rag-oder-lora.md)).
 
-Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`: Über ihn speichert die API jede Triage (beim Anlegen und beim Neustart durch die Kanzlei); er darf nur Triagen einfügen und nichts lesen.
+## So prüft die KI-Antwort
+
+Jede Antwort läuft über `generateChecked` und muss vier Prüfungen bestehen:
+
+- **Format:** Die Antwort passt zum Schema, mit einem von sechs Rechtsgebieten, einer von drei Dringlichkeiten und höchstens fünf Fristen, Fragen und Quellen.
+- **Zitate:** Jedes Zitat steht wörtlich im Anfragetext, hat mindestens 8 Zeichen und beginnt und endet an Wortgrenzen. Ein Wortrest wie „ab“ aus „haben“ zählt nicht. Anführungszeichen, Gedankenstriche und Leerraum werden vor dem Vergleich vereinheitlicht.
+- **Quellen:** Erlaubt sind nur Passagen, die die Suche für genau diese Anfrage gefunden hat.
+- **Daten:** Jedes Datum ist ein echter Kalendertag.
+
+Fällt eine Prüfung durch, bekommt die KI die Fehlerliste und einen zweiten Versuch. Scheitert auch der, zeigt die Anfrage „KI-Vorschlag nicht verwendbar“ mit den Fehlern, und eine Person ordnet sie selbst ein oder fordert einen neuen Vorschlag an. Im Prompt ist der Anfragetext Inhalt, keine Anweisung; spitze Klammern werden ersetzt, damit der Text keine Abschnitte des Prompts vortäuschen kann.
+
+Zum Nachlesen: die Prüfungen in [`pruefung.ts`](apps/api/src/domain/pruefung.ts), der Prompt in [`prompt.ts`](apps/api/src/domain/prompt.ts), die Tests in [`triage.test.ts`](apps/api/test/domain/triage.test.ts) und [`pruefung.test.ts`](apps/api/test/domain/pruefung.test.ts).
+
+## Rechte in zwei Schichten
+
+1. **`can()` in der API** ([`policy.ts`](packages/auth/src/policy.ts)): Bevor eine Route Daten liest, prüft sie das Recht. Die Oberfläche blendet mit derselben Funktion Seiten aus.
+2. **Row Level Security in Postgres** ([Migration](supabase/migrations/20261220160000_mandatseingang.sql)): Die API fragt Supabase mit dem Token der angemeldeten Person. Auch bei einem Fehler in der API oder einem direkten Zugriff über die Data API von Supabase greifen deshalb die Regeln der Datenbank.
+
+| Rolle                   | darf                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| Mandant:in              | Anfragen stellen, die eigenen Anfragen mit Status sehen                                                 |
+| Sachbearbeitung         | alle Anfragen und KI-Vorschläge sehen, einen neuen Vorschlag anfordern, annehmen, korrigieren, ablehnen |
+| Partner:in              | dazu weiterleiten, Trainingsdaten exportieren, die Personen der Kanzlei sehen                           |
+| `ki_dienst` (technisch) | nur Triagen für offene Anfragen einfügen; liest nichts, und die API lehnt sein Token ab                 |
+
+Eine Mandant:in sieht weder die Einschätzung der KI noch den Verlauf, noch wer in der Kanzlei die Anfrage bearbeitet; diese Daten liegen in Tabellen, die nur die Kanzlei lesen darf. Fälschen kann sie den KI-Vorschlag ebenso wenig: Triagen fügt nur `ki_dienst` ein, und nach einer Entscheidung niemand mehr. Genau diese Lücken hat das Review während des Baus gefunden und geschlossen; sie stehen im [Review-Protokoll](docs/review-protokoll.md). In der Demo bildet der Speicher im Browser dieselben Regeln nach.
+
+## Datenvertrag
+
+Die Schnittstelle zwischen Web-App und API steht in einer Datei, [`openapi.yaml`](packages/contract/openapi.yaml). Daraus entstehen die TypeScript-Typen. Jede Route steht im Vertrag, und zu jeder Operation prüft ein Test die Antworten gegen den Vertrag. Bei jedem Pull Request vergleicht der CI-Job `contract` den Vertrag mit oasdiff gegen den Ziel-Branch und stoppt, wenn eine bestehende Schnittstelle bricht ([ADR 0002](docs/adr/0002-vertrag-zuerst.md)).
+
+Ein Demo-Pull-Request zeigt das: Er benennt in den Zeilen der Eingangsliste das Pflichtfeld `betreff` in `titel` um und ändert sonst nur die erzeugten Typen. Der Link folgt, sobald der Pull Request veröffentlicht ist. oasdiff meldet:
+
+```text
+1 changes: 1 error, 0 warning, 0 info
+error	[response-required-property-removed] at /base/openapi.yaml
+	in API GET /anfragen
+		removed the required property `eintraege/items/betreff` from the response with the `200` status
+
+✗ Vertragsprüfung: Breaking Changes gegenüber origin/main (siehe oben). Bewusst gewollt? Dann neue API-Version statt Änderung.
+```
+
+Weil der Code das alte Feld weiter nutzt, werden auch Typprüfung und Tests rot (Jobs `check` und `integration`). Nicht jede Umbenennung wertet oasdiff als Bruch: Fällt ein optionales Antwortfeld weg, etwa `rechtsgebiet` in derselben Liste, meldet es nur einen Hinweis. Solche Änderungen fängt hier die Typprüfung der Web-App ab, weil sie das Feld liest.
+
+## Aufgezeichnete KI-Antworten
+
+Die Demo ruft keine KI live auf. Die Antworten zu den sieben Beispielanfragen wurden einmal am 20.12.2026 mit Claude (`claude-sonnet-5-5`) aufgezeichnet und werden abgespielt; die Anfrage zeigt dann „Aufgezeichnete KI-Antwort · Claude · 20.12.2026“. Neue Anfragen, die Sie in der Demo stellen, beantwortet ein regelbasierter Testmodus: Er ordnet nach Stichwörtern ein und übernimmt Daten aus dem Text, rechnet aber keine Fristen aus. Die Zeiten im Verlauf der Beispiele gehören zur fiktiven Vorgeschichte.
+
+Die Aufnahmen liegen in [`aufnahmen.json`](apps/api/src/domain/aufnahmen.json). Ändern sich Prompt, Wissensbasis oder Beispiele, passen sie nicht mehr, und ein Test meldet das. `npm run aufnehmen` nimmt sie neu auf; das kostet echte API-Aufrufe und braucht `ANTHROPIC_API_KEY`.
+
+## Demo vs. volles Setup
+
+| Baustein  | Demo (im Browser)                                                        | Volles Setup (`npm run setup`, dann `npm run dev`)                                                                                                         |
+| --------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Speicher  | im Browser (localStorage), „Demo zurücksetzen“ stellt alles wieder her   | Postgres über Supabase, RLS auf jeder Tabelle                                                                                                              |
+| Anmeldung | Rollenwechsel ohne Passwort                                              | Supabase Auth mit drei Testkonten                                                                                                                          |
+| Rechte    | dieselbe Prüfung `can()` wie im Server, der Speicher bildet die RLS nach | `can()` im Server plus RLS in der Datenbank                                                                                                                |
+| KI        | aufgezeichnete Claude-Antworten für die Beispiele, sonst der Testmodus   | wählbar über `AI_PROVIDER`: aufgezeichnet (nach `npm run setup`), Claude oder ein eigenes Modell über eine OpenAI-kompatible Schnittstelle, etwa in der EU |
+| Suche     | Stichwortsuche (BM25) im Browser                                         | Stichwortsuche (BM25) im Server; Vektor- und Hybridsuche mit pgvector folgen                                                                               |
+| API       | dieselbe Hono-App, im Browser ausgeführt                                 | Hono-Server mit Node                                                                                                                                       |
+| „Heute“   | Stichtag 20.12.2026                                                      | Triage mit `STICHTAG` (lokal 2026-12-20), Anzeige mit dem echten Datum                                                                                     |
+
+## Aus der Vorlage erzeugt
+
+Dieses Repository ist ein Klon der Vorlage [prototyp-starter](https://github.com/GhassanAbuKhaled/prototyp-starter). Von dort stammen Login und Rollen, der Datenvertrag mit seiner Prüfung, KI-Schicht und Suche, CI mit Freigaben und Releases und die Regeln für KI-Werkzeuge in [AGENTS.md](AGENTS.md). Dazu kam vor allem der Fachteil: Anfragen und Triage, Wissensbasis, Entscheidungen, Trainingsdaten-Export und die Messung der Suche.
+
+Die Vorlage bleibt als Remote `vorlage` eingetragen; ihre Änderungen kommen per Merge. In einem frischen Klon einmalig `git remote add vorlage https://github.com/GhassanAbuKhaled/prototyp-starter.git`, danach jedes Mal:
+
+```bash
+git fetch vorlage
+git merge vorlage/main
+```
+
+Konflikte lösen, dann `npm run check`.
+
+## Lokal starten
+
+Voraussetzungen: Node 24.2 oder neuer (`.nvmrc`), Docker (für das lokale Supabase) und die [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). Die Demo allein (`npm run dev:demo`) braucht nur Node.
+
+1. `npm install`
+2. `npm run setup` startet das lokale Supabase, spielt die Migrationen ein, legt die Benutzer an und spielt die sieben Beispielanfragen über die echte API ein. Der Befehl setzt die lokale Datenbank zurück.
+3. `npm run dev` startet Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar).
+
+`npm run setup` schreibt `.env.local` (API und Web, mit `STICHTAG`, `AI_PROVIDER=recorded` und einem zufälligen `KI_DIENST_PASSWORT`) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für die Seed-Skripte und die Integrationstests). Eigene Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert, die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
+
+**Logins (nur lokal):** Passwort `Demo-Passwort-2026` für `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung) und `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`, über den die API jede Triage speichert.
 
 ## Befehle
 
-| Befehl                                 | Wirkung                                                               |
-| -------------------------------------- | --------------------------------------------------------------------- |
-| `npm run setup`                        | lokal einrichten (Supabase, Migrationen, Benutzer, Beispiele, Env)    |
-| `npm run seed:beispiele`               | die sieben Beispiele über die API einspielen (nur in leere Datenbank) |
-| `npm run dev`                          | API (Port 3000) und Web (Port 5173) mit lokalem Supabase              |
-| `npm run dev:demo`                     | Demo-Modus ohne Server und ohne Supabase                              |
-| `npm run check`                        | Lint, Typen, Unit-Tests                                               |
-| `npm run test:integration`             | API und Datenbank gegen das lokale Supabase                           |
-| `npm run test:e2e`                     | Playwright klickt die gebaute Demo durch                              |
-| `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                     |
-| `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)           |
-| `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                  |
-| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Hit@3, MRR)                    |
-| `npm run format`                       | Prettier                                                              |
+| Befehl                                 | Wirkung                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `npm run setup`                        | lokal einrichten (Supabase, Migrationen, Benutzer, Beispiele, Env)         |
+| `npm run seed:beispiele`               | die sieben Beispiele über die API einspielen (nur in eine leere Datenbank) |
+| `npm run dev`                          | API (Port 3000) und Web (Port 5173) mit lokalem Supabase                   |
+| `npm run dev:demo`                     | Demo ohne Server und ohne Supabase                                         |
+| `npm run check`                        | Lint, Typen, Unit-Tests                                                    |
+| `npm run test:integration`             | API und Datenbank gegen das lokale Supabase                                |
+| `npm run test:e2e`                     | Playwright klickt die gebaute Demo durch                                   |
+| `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                          |
+| `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)                |
+| `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                       |
+| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Hit@3, MRR)                         |
+| `npm run aufnehmen`                    | Claude-Antworten der Beispiele neu aufnehmen (kostenpflichtig)             |
+| `npm run screenshots`                  | die drei Bilder oben neu erzeugen                                          |
+| `npm run format`                       | Prettier                                                                   |
+
+## Bis zur Produktion fehlt
+
+Ein Prototyp ist noch kein Produkt. Was vor dem Livegang fehlt, vom Mandatsgeheimnis bei KI-Anbietern über Konfliktprüfung und Fristenkontrolle bis zu Audit-Log und Backups, steht in der [Checkliste](docs/prototyp-zu-produktion.md).
 
 ## Aufbau
 
-| Pfad                | Inhalt                                                                    |
-| ------------------- | ------------------------------------------------------------------------- |
-| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                                |
-| `packages/auth`     | Rollen und `can()`                                                        |
-| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung  |
-| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase           |
-| `apps/web`          | React-App: Eingang, Anfrage, Mandantenportal, Wissensbasis, Messung       |
-| `supabase`          | Migrationen (Rollen, Fachtabellen mit RLS), lokale Konfiguration (5543x)  |
-| `scripts`           | Setup, Benutzer, Beispiele, Supabase-Prüfung, Suchmessung, Bundle-Prüfung |
-| `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))              |
-| `e2e`               | Playwright-Tests                                                          |
-| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                              |
-
-## Demo-Modus
-
-Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage` (Schlüssel `prototyp-demo-v1:<Basis-Pfad>`, damit sich zwei Demos auf derselben Adresse nicht vermischen), und statt einer Anmeldung wechselt man die Rolle. Die KI nutzt den Anbieter `recorded`: aufgezeichnete Antworten, sonst regelbasierter Mock (bisher ohne Aufzeichnungen). So entsteht die statische Demo für GitHub Pages.
+| Pfad                | Inhalt                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                                                                   |
+| `packages/auth`     | Rollen und `can()`                                                                                           |
+| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25; Vektor und hybrid vorbereitet, nicht angeschlossen), Auswertung |
+| `apps/api`          | Hono-API, Fachlogik in `src/domain`, Speicher im Arbeitsspeicher (Demo) und in Supabase                      |
+| `apps/web`          | React-App: Eingang, Anfrage, Mandantenportal, Wissensbasis, Messung, Über diese Demo                         |
+| `supabase`          | Migrationen (Rollen, Tabellen mit RLS, Trigger), lokale Konfiguration (Ports 5543x)                          |
+| `scripts`           | Setup, Benutzer, Beispiele, Aufnahmen, Suchmessung, Screenshots, Prüfungen                                   |
+| `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))                                                 |
+| `e2e`               | Playwright-Tests                                                                                             |
+| `docs`              | Entscheidungen, Checkliste, Messung, Review-Protokoll                                                        |
 
 ## CI und Freigaben
 
-Jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `check`, `contract` (nur Pull Requests), `integration`, `e2e`, `secrets`, danach `pages-build`, `deploy` und `release`. Veröffentlicht wird nur nach Freigabe. Einmalig auf GitHub einstellen (Details im Kopf der Workflow-Datei):
+Jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `check`, `contract` (nur Pull Requests), `integration`, `e2e` und `secrets`, danach `pages-build`, `deploy` und `release`. Veröffentlicht wird nur nach Freigabe durch einen Menschen ([ADR 0004](docs/adr/0004-freigaben-und-releases.md)). Einmalig auf GitHub einzustellen (Details im Kopf der Workflow-Datei):
 
 1. Settings → Pages → Source: „GitHub Actions“.
 2. Settings → Environments → Umgebung `produktion` mit „Required reviewers“ (mindestens eine Person).
 3. Settings → Secrets and variables → Actions → Variables → `PAGES_AKTIV` = `true`. Ohne sie laufen nur die Prüfungen.
 
-## Vorlage aktuell halten
-
-Dieses Repo ist ein Klon der Vorlage und behält sie als Remote `vorlage`; ihre Änderungen kommen per Merge. Ein einfaches `git pull vorlage main` scheitert mit den Standard-Einstellungen von git, sobald beide Seiten eigene Commits haben.
-
-1. Remote einrichten (einmalig): `git remote add vorlage <URL der Vorlage>`. Bei einem Klon der Vorlage stattdessen `git remote rename origin vorlage`.
-2. Nur bei „Use this template“, einmalig direkt nach dem Anlegen: GitHub legt das neue Repo ohne gemeinsame Historie mit der Vorlage an. Dieser Merge übernimmt nur die Historie, keine Dateien:
-
-   ```bash
-   git fetch vorlage
-   git merge --allow-unrelated-histories -s ours vorlage/main -m "Vorlage als Basis übernehmen"
-   ```
-
-   Danach gilt der aktuelle Stand der Vorlage als übernommen. Hat sich die Vorlage seit dem Anlegen schon geändert, statt `vorlage/main` den Commit der Vorlage nennen, aus dem das Repo entstand.
-
-3. Aktualisieren, jedes Mal:
-
-   ```bash
-   git fetch vorlage
-   git merge vorlage/main
-   ```
-
-Konflikte lösen, dann `npm run check`.
-
 ## Weiterlesen
 
-- [AGENTS.md](AGENTS.md) – Regeln für KI-Werkzeuge
+- [AGENTS.md](AGENTS.md): Regeln für KI-Werkzeuge und Menschen in diesem Repository
 - Entscheidungen: [Login über Supabase](docs/adr/0001-login-ueber-supabase.md), [Vertrag zuerst](docs/adr/0002-vertrag-zuerst.md), [Prompting, RAG oder LoRA](docs/adr/0003-prompting-rag-oder-lora.md), [Freigaben und Releases](docs/adr/0004-freigaben-und-releases.md)
-- [Von der Vorlage zum Produkt: Checkliste](docs/prototyp-zu-produktion.md)
-- [Review-Protokoll](docs/review-protokoll.md)
+- [Messung der Suche](docs/messung-suche.md)
+- [Review-Protokoll](docs/review-protokoll.md): was beim Bauen mit KI-Werkzeugen auffiel und wer es gefunden hat
