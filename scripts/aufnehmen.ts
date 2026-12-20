@@ -60,6 +60,11 @@ console.log(
 // Auch bei Teilerfolg schreiben: gültige Beispiele bleiben erhalten, bestehende Einträge auch.
 schreibeAufnahmen(datei, ergebnis.aufnahmen);
 console.log(`Geschrieben: ${datei}`);
+if (ergebnis.aufraeumenUebersprungen) {
+  console.error(
+    '! --aufraeumen wurde übersprungen, weil der Lauf abbrach; bestehende Aufnahmen bleiben erhalten.',
+  );
+}
 if (ergebnis.abbruch) {
   console.error(
     `✗ Lauf abgebrochen (unerwarteter Fehler bei ${ergebnis.abbruch}). Bis dahin Erledigtes ist gespeichert.`,

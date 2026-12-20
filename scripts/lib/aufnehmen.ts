@@ -22,6 +22,8 @@ export interface AufnahmeErgebnis {
   fehlgeschlagen: number;
   /** Gesetzt, wenn ein unerwarteter Fehler den Lauf abbrach; bis dahin Erledigtes steht in `aufnahmen`. */
   abbruch?: string;
+  /** `--aufraeumen` war gewünscht, wurde wegen eines Abbruchs aber nicht ausgeführt. */
+  aufraeumenUebersprungen: boolean;
 }
 
 /**
@@ -72,13 +74,16 @@ export async function nimmAuf(opts: {
       });
     }
   }
-  if (opts.aufraeumen) {
+  // Nach einem Abbruch kennen wir nicht alle angefragten Schlüssel: dann nichts löschen.
+  const aufgeraeumt = Boolean(opts.aufraeumen) && abbruch === undefined;
+  if (aufgeraeumt) {
     for (const k of Object.keys(aufnahmen)) if (!angefragt.has(k)) delete aufnahmen[k];
   }
   return {
     aufnahmen,
     proBeispiel,
     fehlgeschlagen: proBeispiel.filter((p) => !p.gueltig).length,
+    aufraeumenUebersprungen: Boolean(opts.aufraeumen) && abbruch !== undefined,
     ...(abbruch !== undefined && { abbruch }),
   };
 }

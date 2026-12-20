@@ -190,6 +190,31 @@ describe('nimmAuf (mit Fake-Anbieter, ohne Netz)', () => {
     expect(Object.keys(r.aufnahmen)).toHaveLength(3);
   });
 
+  it('Abbruch plus --aufraeumen: bestehende Einträge bleiben erhalten', async () => {
+    const m = mock();
+    const ai: AiProvider = {
+      name: 'mock',
+      generate: (req) =>
+        req.user.includes(BEISPIELE[3]!.betreff)
+          ? Promise.reject(new TypeError('kaputt'))
+          : m.generate(req),
+    };
+    const alt: Recordings = {
+      alt: { model: 'm', recordedAt: '2026-01-01T00:00:00.000Z', data: 1 },
+    };
+    const r = await nimmAuf({
+      ai,
+      retriever,
+      heute: DEMO_STICHTAG,
+      bestehend: alt,
+      aufraeumen: true,
+    });
+    expect(r.abbruch).toBeDefined();
+    expect(r.aufraeumenUebersprungen).toBe(true);
+    expect(r.aufnahmen.alt).toEqual(alt.alt);
+    expect(Object.keys(r.aufnahmen)).toHaveLength(4);
+  });
+
   it('ein Fehler des Anbieters zählt als Versuch und bricht nicht ab', async () => {
     const ai: AiProvider = {
       name: 'mock',
