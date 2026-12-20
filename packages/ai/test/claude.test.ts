@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { ClaudeProvider, ProviderError } from '../src/server.ts';
 import { fakeFetch, json, never } from './fake-fetch.ts';
 import { req } from './fixtures.ts';
@@ -22,6 +23,15 @@ const jsonSchema = {
   additionalProperties: false,
 };
 
+/** Alle Schlüssel eines JSON-Werts, auch verschachtelt. */
+function alleSchluessel(wert: unknown): string[] {
+  if (Array.isArray(wert)) return wert.flatMap(alleSchluessel);
+  if (wert && typeof wert === 'object') {
+    return Object.entries(wert).flatMap(([k, v]) => [k, ...alleSchluessel(v)]);
+  }
+  return [];
+}
+
 describe('ClaudeProvider (Fake-fetch, kein Netzwerk)', () => {
   it('sendet Modell, System, Nutzertext und Schema und parst die Antwort', async () => {
     const { fetch, calls } = fakeFetch(message('{"a":1}'));
@@ -42,6 +52,31 @@ describe('ClaudeProvider (Fake-fetch, kein Netzwerk)', () => {
     });
     // Claude Sonnet 5.5 lehnt abweichende Sampling-Parameter ab.
     expect(call!.body).not.toHaveProperty('temperature');
+  });
+
+  it('sendet nur den Schema-Teil, den die API unterstützt (Grenzen prüft danach zod)', async () => {
+    // Wie in generateChecked: zod erzeugt $schema, minLength, minimum/maximum (int) und mehr.
+    const schema = z.toJSONSchema(
+      z.object({ titel: z.string().min(1).max(200), anzahl: z.number().int() }),
+    ) as Record<string, unknown>;
+    expect(alleSchluessel(schema)).toEqual(
+      expect.arrayContaining(['$schema', 'minLength', 'maximum']),
+    );
+    const { fetch, calls } = fakeFetch(message('{"titel":"x","anzahl":1}'));
+    await new ClaudeProvider({ apiKey: 'k', fetch }).generate({ ...req, jsonSchema: schema });
+
+    const gesendet = (calls[0]!.body.output_config as { format: { schema: unknown } }).format
+      .schema;
+    const schluessel = alleSchluessel(gesendet);
+    for (const verboten of ['$schema', 'minLength', 'maxLength', 'minimum', 'maximum']) {
+      expect(schluessel).not.toContain(verboten);
+    }
+    expect(gesendet).toMatchObject({
+      type: 'object',
+      properties: { titel: { type: 'string' }, anzahl: { type: 'integer' } },
+      required: ['titel', 'anzahl'],
+      additionalProperties: false,
+    });
   });
 
   it('nimmt ein anderes Modell aus den Optionen', async () => {

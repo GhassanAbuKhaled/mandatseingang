@@ -27,7 +27,9 @@ describe('OpenAICompatibleProvider (Fake-fetch, kein Netzwerk)', () => {
       temperature: 0.2,
       response_format: {
         type: 'json_schema',
-        json_schema: { name: 'antwort', schema: { type: 'object' }, strict: true },
+        // Ohne `strict`: zod lässt optionale Felder aus `required` weg, das lehnt der strikte
+        // Modus von OpenAI ab. Ziel sind vLLM und andere OpenAI-kompatible Server.
+        json_schema: { name: 'antwort', schema: { type: 'object' } },
       },
     });
   });

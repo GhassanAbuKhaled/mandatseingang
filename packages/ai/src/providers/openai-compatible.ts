@@ -36,9 +36,12 @@ export class OpenAICompatibleProvider implements AiProvider {
         { role: 'user', content: req.user },
       ],
       ...(req.temperature !== undefined && { temperature: req.temperature }),
+      // Bewusst ohne `strict: true`: zod lässt optionale Felder aus `required` weg, das lehnt der
+      // strikte Modus von OpenAI ab. Ziel sind vLLM und andere OpenAI-kompatible Server, die das
+      // Schema auch so beachten; `generateChecked` prüft die Antwort ohnehin mit zod.
       response_format: {
         type: 'json_schema',
-        json_schema: { name: req.schemaName, schema: req.jsonSchema, strict: true },
+        json_schema: { name: req.schemaName, schema: req.jsonSchema },
       },
     };
 

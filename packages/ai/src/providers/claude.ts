@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import { parseJsonAnswer, withTimeout } from './timeout.ts';
 import {
   ProviderError,
@@ -20,6 +21,9 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * Claude über die Messages API mit strukturierter Ausgabe (`output_config.format` = json_schema).
+ * Das Schema geht durch `transformJSONSchema` aus dem SDK: Die API kennt nur einen Teil von JSON
+ * Schema (kein `$schema`, `minLength`, `minimum`/`maximum` …); solche Grenzen landen in der
+ * Beschreibung und werden danach von `generateChecked` mit zod geprüft.
  * Kein `temperature`: Claude Sonnet 5.5 lehnt abweichende Sampling-Parameter ab. Lehnt das Modell aus
  * Sicherheitsgründen ab, versucht der Server per `fallbacks: 'default'` ein Ersatzmodell.
  */
@@ -52,7 +56,9 @@ export class ClaudeProvider implements AiProvider {
             fallbacks: 'default',
             system: req.system,
             messages: [{ role: 'user', content: req.user }],
-            output_config: { format: { type: 'json_schema', schema: req.jsonSchema } },
+            output_config: {
+              format: { type: 'json_schema', schema: transformJSONSchema(req.jsonSchema) },
+            },
           },
           { signal },
         ),
