@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryStore, type MemoryState } from '../src/index.ts';
-import { mara } from './helpers.ts';
+import { bearer, json, mara } from './helpers.ts';
+import { createApp, createDemoAuth, DEMO_USERS } from '../src/index.ts';
+
+afterEach(() => vi.restoreAllMocks());
 
 const seed: MemoryState = {
   version: 1,
@@ -16,6 +19,39 @@ const seed: MemoryState = {
 };
 
 describe('Memory-Store', () => {
+  it('fällt zurück auf den Seed, wenn load() eine Ausnahme wirft', () => {
+    const store = createMemoryStore({
+      seed,
+      persistence: {
+        load: () => JSON.parse('{kaputt'),
+        save() {},
+      },
+    });
+    expect(store.state()).toEqual(seed);
+  });
+
+  it('legt trotz fehlschlagendem save() an (201), behält die Notiz und warnt einmal', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const memory = createMemoryStore({
+      seed: { version: 1, notizen: [] },
+      persistence: {
+        load: () => null,
+        save: () => {
+          throw new Error('QuotaExceededError');
+        },
+      },
+    });
+    const app = createApp({ auth: createDemoAuth(DEMO_USERS), stores: memory.forUser });
+    for (const titel of ['A', 'B']) {
+      const res = await app.request('/api/notizen', json(mara, { titel, inhalt: '' }));
+      expect(res.status).toBe(201);
+    }
+    expect(memory.state().notizen.map((n) => n.titel)).toEqual(['A', 'B']);
+    const list = await app.request('/api/notizen', { headers: bearer(mara) });
+    expect(((await list.json()) as { eintraege: unknown[] }).eintraege).toHaveLength(2);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
   it.each([['{kaputt'], [{ version: 0 }], [null], [{ version: 1, notizen: [{ id: 1 }] }]])(
     'fällt bei ungültigen gespeicherten Daten (%j) auf den Seed zurück',
     (stored) => {

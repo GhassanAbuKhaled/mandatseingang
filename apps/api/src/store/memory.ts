@@ -60,9 +60,25 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
   const { persistence, now = () => new Date() } = options;
   const seed = options.seed ?? DEFAULT_SEED;
 
-  const loaded = persistence?.load();
+  let loaded: unknown;
+  try {
+    loaded = persistence?.load();
+  } catch {
+    loaded = undefined; // defekter oder nicht lesbarer Speicher: mit dem Seed starten
+  }
   let state: MemoryState = isMemoryState(loaded) ? clone(loaded) : clone(seed);
-  const save = () => persistence?.save(clone(state));
+  // Der Arbeitsspeicher bleibt maßgeblich: Ein Speicherfehler (z. B. Kontingent voll) darf die
+  // Anfrage nicht scheitern lassen. Gemeldet wird einmal, bis ein Speichern wieder gelingt.
+  let saveFailing = false;
+  const save = () => {
+    try {
+      persistence?.save(clone(state));
+      saveFailing = false;
+    } catch (error) {
+      if (!saveFailing) console.warn('Demo-Zustand konnte nicht gespeichert werden:', error);
+      saveFailing = true;
+    }
+  };
 
   const notizen: NotizStore = {
     async list({ alle, besitzerId }) {
