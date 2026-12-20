@@ -1,0 +1,45 @@
+# AGENTS.md – Regeln für KI-Werkzeuge und Menschen
+
+Vorlage für KI-gestützte Prototypen. Lesen Sie diese Datei, bevor Sie Code ändern.
+
+## Karte
+
+- `packages/contract` – `openapi.yaml` (einzige Quelle), erzeugte Typen, Validator
+- `packages/auth` – Rollen und `can()` (Rechte-Matrix)
+- `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
+- `apps/api` – Hono-API, Speicher: `store/memory.ts` (Demo) und `store/supabase.ts`
+- `apps/web` – React-App (Start `/`, `/notizen`, `/anmelden`, Demo-Modus)
+- `supabase/migrations` – Schema, Rollen, RLS; `wissen/` – Beispielwissen und Testfragen für die Suche
+- `scripts/` – Setup, Demo-Benutzer, Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
+- `docs/` – Entscheidungen (`docs/adr`), Produktions-Checkliste, Review-Protokoll
+
+## Befehle
+
+- `npm run setup` – lokal einrichten (setzt die lokale Datenbank zurück)
+- `npm run dev` – API (3000) und Web (5173); `npm run dev:demo` – Demo ohne Server
+- `npm run check` – Lint, Typen, Unit-Tests (vor jedem Commit)
+- `npm run test:integration` – gegen lokales Supabase; `npm run test:e2e` – Playwright auf der Demo
+- `npm run contract:generate` – Typen aus `openapi.yaml`; `npm run contract:check -- <ref>` – Breaking Changes (Docker)
+- `npm run build:demo` – statische Demo; `npm run eval:suche` – Suchqualität messen
+
+## Regeln
+
+1. Vertrag zuerst: `packages/contract/openapi.yaml` ändern → `npm run contract:generate` → Code.
+2. Jede Änderung kommt mit Tests.
+3. Vor jedem Commit läuft `npm run check` grün.
+4. Keine Geheimnisse einchecken – nur in `.env.local` / `.env.admin.local` (git-ignoriert) oder in den Secrets des CI-Anbieters.
+5. `can()` und RLS niemals abschwächen.
+6. Neue Tabelle = RLS + Policy + Integrationstest.
+7. KI-Antworten immer über `generateChecked`, nie den Anbieter direkt aufrufen.
+8. Prototyp ≠ Produktion: vor dem Livegang die [Checkliste](docs/prototyp-zu-produktion.md) abarbeiten.
+
+## Prüft immer ein Mensch
+
+Login, Rollen/Rechte, RLS und Migrationen, Datenexport, KI-Prompts, neue Abhängigkeiten. Solche Änderungen nie ohne Review zusammenführen; im Pull Request ausdrücklich nennen.
+
+## Hinweise
+
+- Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in `scripts/seed-users.mjs` und die Integrationstests, nie in API oder Browser.
+- Jede Vertrags-Operation braucht einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
+- Neue Route, neue Rolle, Vertragsänderung: Anleitungen in `wissen/`.
+- Gründe der Entscheidungen: [docs/adr](docs/adr/0002-vertrag-zuerst.md).

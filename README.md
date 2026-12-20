@@ -1,0 +1,88 @@
+# prototyp-starter
+
+Vorlage für KI-gestützte Prototypen – mit Login, Rollen, Datenvertrag, KI-Bausteinen und CI. Sie klicken „Use this template“, führen einen Befehl aus und haben eine laufende Web-App mit API, Datenbank, Beispiel-Feature und Tests. Die Regeln für KI-Codierwerkzeuge stehen in [AGENTS.md](AGENTS.md). Ein Prototyp ist noch kein Produkt: Was vor dem Livegang fehlt, nennt die [Checkliste](docs/prototyp-zu-produktion.md).
+
+## Voraussetzungen
+
+- Node 24 oder neuer
+- Docker (für das lokale Supabase)
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+
+Die Demo (`npm run dev:demo`) braucht nur Node.
+
+## In 10 Minuten zum eigenen Prototyp
+
+1. Auf GitHub **„Use this template“** klicken und das neue Repo benennen; klonen und `npm install`.
+2. `npm run setup` startet alles lokal, auch die Datenbank.
+3. Vertrag zuerst: den neuen Pfad in `packages/contract/openapi.yaml` eintragen, dann `npm run contract:generate`.
+4. Route in `apps/api/src/routes/`, Oberfläche in `apps/web/src`, Tests dazu. Mit KI-Werkzeugen wie Claude Code bauen; die Regeln stehen in `AGENTS.md`.
+5. `npm run check`, dann Pull Request öffnen. Die CI prüft Tests, Vertrag und Geheimnisse.
+
+`npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://localhost:3000`). Anleitungen für Route, Rolle und Vertrag stehen in [`wissen/`](wissen/).
+
+**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten. Beide Dateien sind git-ignoriert. Wer eine ältere `.env.local` mit `SUPABASE_SECRET_KEY` hat, führt `npm run setup` erneut aus.
+
+## Lokale Demo-Logins
+
+Drei Benutzer, Passwort `Demo-Passwort-2026`: `mandant@demo.local`, `sachbearbeitung@demo.local`, `partner@demo.local`. Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen.
+
+## Befehle
+
+| Befehl                                 | Wirkung                                                              |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| `npm run setup`                        | lokal einrichten (Supabase, Migrationen, Demo-Benutzer, Env-Dateien) |
+| `npm run dev`                          | API (Port 3000) und Web (Port 5173) mit lokalem Supabase             |
+| `npm run dev:demo`                     | Demo-Modus ohne Server und ohne Supabase                             |
+| `npm run check`                        | Lint, Typen, Unit-Tests                                              |
+| `npm run test:integration`             | API und Datenbank gegen das lokale Supabase                          |
+| `npm run test:e2e`                     | Playwright klickt die gebaute Demo durch                             |
+| `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                    |
+| `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)          |
+| `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                 |
+| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen                                |
+| `npm run format`                       | Prettier                                                             |
+
+## Aufbau
+
+| Pfad                | Inhalt                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                                       |
+| `packages/auth`     | Rollen und `can()`                                                               |
+| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung         |
+| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase                  |
+| `apps/web`          | React-App: Startseite, Notizen, Anmeldung                                        |
+| `supabase`          | Migrationen (Rollen, Notizen, Spaltenrechte), lokale Konfiguration (Ports 554xx) |
+| `scripts`           | Setup, Demo-Benutzer, Supabase-Prüfung, Suchmessung, Bundle-Prüfung              |
+| `wissen`            | Beispielwissen und Testfragen für die Suche                                      |
+| `e2e`               | Playwright-Tests                                                                 |
+| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                                     |
+
+## Demo-Modus
+
+Mit `VITE_DEMO=true` (`npm run dev:demo`, `npm run build:demo`) läuft die Web-App ohne Server und ohne Supabase: Die API läuft im Browser, der Zustand liegt im `localStorage`, und statt einer Anmeldung wechselt man die Rolle. Die KI antwortet mit dem Mock-Anbieter. So entsteht die statische Demo für GitHub Pages.
+
+## CI und Freigaben
+
+Jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `check`, `contract` (nur Pull Requests), `integration`, `e2e`, `secrets`, danach `pages-build`, `deploy` und `release`. Veröffentlicht wird nur nach Freigabe. Einmalig auf GitHub einstellen (Details im Kopf der Workflow-Datei):
+
+1. Settings → Pages → Source: „GitHub Actions“.
+2. Settings → Environments → Umgebung `produktion` mit „Required reviewers“ (mindestens eine Person).
+3. Settings → Secrets and variables → Actions → Variables → `PAGES_AKTIV` = `true`. Ohne sie laufen nur die Prüfungen.
+
+## Vorlage aktuell halten
+
+Ein Produkt, das mit „Use this template“ entstanden ist oder geklont wurde, behält die Vorlage als zusätzliches Remote:
+
+```bash
+git remote add vorlage <URL der Vorlage>
+git pull vorlage main
+```
+
+Konflikte lösen, dann `npm run check`.
+
+## Weiterlesen
+
+- [AGENTS.md](AGENTS.md) – Regeln für KI-Werkzeuge
+- Entscheidungen: [Login über Supabase](docs/adr/0001-login-ueber-supabase.md), [Vertrag zuerst](docs/adr/0002-vertrag-zuerst.md), [Prompting, RAG oder LoRA](docs/adr/0003-prompting-rag-oder-lora.md), [Freigaben und Releases](docs/adr/0004-freigaben-und-releases.md)
+- [Von der Vorlage zum Produkt: Checkliste](docs/prototyp-zu-produktion.md)
+- [Review-Protokoll](docs/review-protokoll.md)
