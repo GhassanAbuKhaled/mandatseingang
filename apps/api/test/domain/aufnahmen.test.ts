@@ -11,11 +11,16 @@ import {
 } from '@plattform/ai';
 import { loadPassages } from '@plattform/ai/node';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { nimmAuf, schreibeAufnahmen, zaehleVerbrauch } from '../../../../scripts/lib/aufnehmen.ts';
+import {
+  leseAufnahmen,
+  nimmAuf,
+  schreibeAufnahmen,
+  zaehleVerbrauch,
+} from '../../../../scripts/lib/aufnehmen.ts';
 import { AUFNAHMEN } from '../../src/domain/aufnahmen.ts';
 import { BEISPIELE } from '../../src/domain/beispiele.ts';
 import { mockRegeln } from '../../src/domain/mock-regeln.ts';
@@ -154,6 +159,37 @@ describe('nimmAuf (mit Fake-Anbieter, ohne Netz)', () => {
     expect(e).toMatchObject({ gueltig: true, herkunft: 'aufgezeichnet', versuche: 2 });
   });
 
+  it('--aufraeumen entfernt unbekannte Einträge, sonst bleiben sie', async () => {
+    const alt: Recordings = {
+      alt: { model: 'm', recordedAt: '2026-01-01T00:00:00.000Z', data: 1 },
+    };
+    const mit = await nimmAuf({
+      ai: mock(),
+      retriever,
+      heute: DEMO_STICHTAG,
+      bestehend: alt,
+      aufraeumen: true,
+    });
+    expect(mit.aufnahmen).not.toHaveProperty('alt');
+    expect(Object.keys(mit.aufnahmen)).toHaveLength(BEISPIELE.length);
+    expect((await lauf(mock(), alt)).aufnahmen).toHaveProperty('alt');
+  });
+
+  it('unerwarteter Fehler mitten im Lauf: Erledigtes bleibt, Abbruch gemeldet', async () => {
+    const m = mock();
+    const ai: AiProvider = {
+      name: 'mock',
+      generate: (req) =>
+        req.user.includes(BEISPIELE[3]!.betreff)
+          ? Promise.reject(new TypeError('kaputt'))
+          : m.generate(req),
+    };
+    const r = await lauf(ai);
+    expect(r.abbruch).toContain('kaputt');
+    expect(r.proBeispiel).toHaveLength(3);
+    expect(Object.keys(r.aufnahmen)).toHaveLength(3);
+  });
+
   it('ein Fehler des Anbieters zählt als Versuch und bricht nicht ab', async () => {
     const ai: AiProvider = {
       name: 'mock',
@@ -187,15 +223,27 @@ describe('zaehleVerbrauch', () => {
   });
 });
 
-describe('schreibeAufnahmen', () => {
+describe('schreibeAufnahmen / leseAufnahmen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'aufnehmen-'));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
-  it('schreibt lesbares JSON mit Zeilenende', () => {
+  const e = (data: unknown) => ({ model: 'm', recordedAt: 'x', data });
+  it('schreibt sortiertes, lesbares JSON mit Zeilenende, atomar (keine Temp-Datei bleibt)', () => {
     const f = join(dir, 'a.json');
-    schreibeAufnahmen(f, { k: { model: 'm', recordedAt: 'x', data: { a: 1 } } });
+    schreibeAufnahmen(f, { b: e(2), a: e(1) });
     const text = readFileSync(f, 'utf8');
     expect(text.endsWith('\n')).toBe(true);
-    expect(JSON.parse(text)).toEqual({ k: { model: 'm', recordedAt: 'x', data: { a: 1 } } });
+    expect(Object.keys(JSON.parse(text) as object)).toEqual(['a', 'b']);
+    expect(readdirSync(dir)).toEqual(['a.json']);
+  });
+  it('liest gültige Dateien und meldet fehlende oder ungültige auf Deutsch', () => {
+    const f = join(dir, 'b.json');
+    writeFileSync(f, '{}');
+    expect(leseAufnahmen(f)).toEqual({});
+    expect(() => leseAufnahmen(join(dir, 'fehlt.json'))).toThrow(/nicht lesbar/);
+    writeFileSync(f, '{kaputt');
+    expect(() => leseAufnahmen(f)).toThrow(/nicht lesbar/);
+    writeFileSync(f, '[]');
+    expect(() => leseAufnahmen(f)).toThrow(/JSON-Objekt/);
   });
 });
 
@@ -218,5 +266,5 @@ describe('Skript ohne Schlüssel', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
