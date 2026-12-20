@@ -40,6 +40,7 @@ Login, Rollen/Rechte, RLS und Migrationen, Datenexport, KI-Prompts, neue Abhäng
 ## Hinweise
 
 - Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in `scripts/seed-users.mjs` und die Integrationstests, nie in API oder Browser.
-- Jede Vertrags-Operation braucht einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
+- Jede Route braucht eine Operation im Vertrag, jede Vertrags-Operation eine Route und einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
+- `apps/api/src/index.ts` läuft in der Demo im Browser: dort kein `node:`-Import und kein supabase-js (ein Test prüft das).
 - Neue Route, neue Rolle, Vertragsänderung: Anleitungen in `wissen/`.
 - Gründe der Entscheidungen: [docs/adr](docs/adr/0002-vertrag-zuerst.md).
