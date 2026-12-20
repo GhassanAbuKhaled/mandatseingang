@@ -1,4 +1,5 @@
 // Reine Hilfsfunktionen für scripts/setup.mjs (ohne Seiteneffekte, damit sie testbar sind).
+import { randomBytes } from 'node:crypto';
 
 /**
  * Liest die Ausgabe von `supabase status -o env`: Zeilen `NAME="Wert"`. Anführungszeichen werden
@@ -55,11 +56,15 @@ export function secretKeyWarning(existing) {
  * Zeilen `NAME=Wert` des bisherigen Inhalts (`existing`) mit anderen Schlüsseln, z. B.
  * `ANTHROPIC_API_KEY` oder `AI_PROVIDER`, bleiben erhalten; geheime Schlüssel
  * (`SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) werden entfernt.
+ * Fehlen sie, kommen dazu: `AI_PROVIDER=recorded` (aufgezeichnete Antworten, keine Kosten),
+ * `STICHTAG=2026-12-20` („heute“ der Beispiele) und `KI_DIENST_PASSWORT` (zufällig, für den
+ * technischen Benutzer ki-dienst; ein vorhandenes bleibt).
  * @param {Record<string, string>} status
  * @param {string} [existing]
+ * @param {() => string} [neuesPasswort] erzeugt das KI-Dienst-Passwort (Standard: 32 Byte Zufall)
  * @returns {string}
  */
-export function buildEnvLocal(status, existing = '') {
+export function buildEnvLocal(status, existing = '', neuesPasswort = zufallsPasswort) {
   const missing = ['API_URL', 'PUBLISHABLE_KEY'].filter((name) => !status[name]);
   if (missing.length > 0) {
     throw new Error(`Im Status von Supabase fehlen: ${missing.join(', ')}`);
@@ -70,7 +75,7 @@ export function buildEnvLocal(status, existing = '') {
     const name = keyOf(line);
     return name !== undefined && !MANAGED_KEYS.includes(name) && !SECRET_KEYS.includes(name);
   });
-  const hasProvider = kept.some((line) => /^\s*AI_PROVIDER=/.test(line));
+  const has = (name) => kept.some((line) => keyOf(line) === name);
   return [
     '# Lokal, nicht einchecken. Erzeugt von `npm run setup` aus `supabase status -o env`.',
     '# Achtung: `npm run setup` setzt die lokale Datenbank zurück (`supabase db reset`).',
@@ -79,22 +84,29 @@ export function buildEnvLocal(status, existing = '') {
     `SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
     `VITE_SUPABASE_URL=${url}`,
     `VITE_SUPABASE_PUBLISHABLE_KEY=${publishableKey}`,
-    ...(hasProvider ? [] : ['AI_PROVIDER=mock']),
+    ...(has('AI_PROVIDER') ? [] : ['AI_PROVIDER=recorded']),
+    ...(has('STICHTAG') ? [] : ['STICHTAG=2026-12-20']),
+    ...(has('KI_DIENST_PASSWORT') ? [] : [`KI_DIENST_PASSWORT=${neuesPasswort()}`]),
     ...kept,
     '',
   ].join('\n');
 }
 
+/** 32 Byte Zufall, URL-sicher (43 Zeichen): Passwort des technischen Benutzers ki-dienst. */
+function zufallsPasswort() {
+  return randomBytes(32).toString('base64url');
+}
+
 /**
  * Baut den Inhalt von `.env.admin.local`: nur der geheime Schlüssel (umgeht RLS). Ihn laden nur
- * `scripts/seed-users.mjs` und die Integrationstests, nie die API.
+ * die Seed-Skripte (`seed-users.mjs`, `seed-beispiele.ts`) und die Integrationstests, nie die API.
  * @param {Record<string, string>} status
  * @returns {string}
  */
 export function buildEnvAdmin(status) {
   if (!status.SECRET_KEY) throw new Error('Im Status von Supabase fehlt: SECRET_KEY');
   return [
-    '# Lokal, nicht einchecken. Geheimer Schlüssel nur für Seed-Skript und Integrationstests.',
+    '# Lokal, nicht einchecken. Geheimer Schlüssel nur für die Seed-Skripte und Integrationstests.',
     `SUPABASE_SECRET_KEY=${status.SECRET_KEY}`,
     '',
   ].join('\n');

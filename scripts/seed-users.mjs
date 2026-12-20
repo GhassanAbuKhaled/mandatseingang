@@ -1,16 +1,26 @@
-// Legt die drei Demo-Benutzer im lokalen Supabase an oder bringt sie auf den Sollstand.
+// Legt im lokalen Supabase die Benutzer an oder bringt sie auf den Sollstand: die drei
+// Demo-Benutzer, die Absender:innen der Beispiele, ihre Zeilen in `personen` und den technischen
+// Benutzer `ki-dienst` (Rolle ki_dienst, Passwort aus KI_DIENST_PASSWORT).
 // Mehrfach ausführbar. Aufruf: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs
 import { createClient } from '@supabase/supabase-js';
-import { DEMO_USERS } from '../apps/api/src/auth/demo-users.ts';
+import { KI_DIENST } from '../apps/api/src/auth/ki-dienst.ts';
+import { DEMO_ANMELDUNGEN, DEMO_PERSONEN } from '../apps/api/src/domain/personen.ts';
 
 /** Nur für das lokale Supabase. */
 const DEMO_PASSWORT = 'Demo-Passwort-2026';
 
 const url = process.env.SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
+const kiDienstPasswort = process.env.KI_DIENST_PASSWORT?.trim();
 if (!url || !secretKey) {
   console.error(
     'SUPABASE_URL und SUPABASE_SECRET_KEY fehlen. Aufruf: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs',
+  );
+  process.exit(1);
+}
+if (!kiDienstPasswort) {
+  console.error(
+    'KI_DIENST_PASSWORT fehlt in .env.local. `npm run setup` erzeugt es (zufällig, nur lokal).',
   );
   process.exit(1);
 }
@@ -32,31 +42,46 @@ if (!['127.0.0.1', 'localhost'].includes(hostname)) {
 }
 
 // Der geheime Schlüssel bleibt in diesem Skript: Er umgeht RLS und gehört nie in API oder Browser.
-const admin = createClient(url, secretKey, {
+const supabase = createClient(url, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-}).auth.admin;
+});
+const admin = supabase.auth.admin;
 
-for (const user of DEMO_USERS) {
+/** Benutzer anlegen oder aktualisieren (gleiche Kennung, gleiche E-Mail). */
+async function sollstand({ id, email, role, name }, password) {
   const attributes = {
-    email: user.email,
-    password: DEMO_PASSWORT,
+    email,
+    password,
     email_confirm: true,
-    app_metadata: { role: user.role },
-    user_metadata: { name: user.name },
+    app_metadata: { role },
+    user_metadata: { name },
   };
-
-  const existing = await admin.getUserById(user.id);
-  if (existing.error && existing.error.status !== 404) fail(user, existing.error);
-
+  const existing = await admin.getUserById(id);
+  if (existing.error && existing.error.status !== 404) fail(email, existing.error);
   const { error } = existing.data.user
-    ? await admin.updateUserById(user.id, attributes)
-    : await admin.createUser({ id: user.id, ...attributes });
-  if (error) fail(user, error);
-
-  console.log(`${existing.data.user ? 'aktualisiert' : 'angelegt'}: ${user.email} (${user.role})`);
+    ? await admin.updateUserById(id, attributes)
+    : await admin.createUser({ id, ...attributes });
+  if (error) fail(email, error);
+  console.log(`${existing.data.user ? 'aktualisiert' : 'angelegt'}: ${email} (${role})`);
 }
 
-function fail(user, error) {
-  console.error(`Demo-Benutzer ${user.email} konnte nicht angelegt werden: ${error.message}`);
+// Demo-Benutzer (Rollenwechsler) und Absender:innen der Beispiele (stellen beim Seed ihre Anfragen).
+for (const user of DEMO_ANMELDUNGEN) await sollstand(user, DEMO_PASSWORT);
+await sollstand(KI_DIENST, kiDienstPasswort);
+
+// Personen der App mit Firma; der KI-Dienst ist keine Person und steht nicht darin.
+const { error } = await supabase
+  .from('personen')
+  .upsert(
+    DEMO_PERSONEN.map(({ id, name, rolle, unternehmen }) => ({ id, name, rolle, unternehmen })),
+  );
+if (error) {
+  console.error(`Personen konnten nicht gespeichert werden: ${error.message}`);
+  process.exit(1);
+}
+console.log(`personen: ${DEMO_PERSONEN.length} Einträge auf dem Sollstand`);
+
+function fail(email, error) {
+  console.error(`Benutzer ${email} konnte nicht angelegt werden: ${error.message}`);
   process.exit(1);
 }

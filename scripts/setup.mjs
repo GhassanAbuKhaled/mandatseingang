@@ -85,7 +85,7 @@ const warning = secretKeyWarning(existingLocal);
 if (warning) console.warn(`⚠ ${warning}`);
 writePrivate('.env.admin.local', buildEnvAdmin(statusValues));
 
-// 4. Datenbank neu aufbauen und Demo-Benutzer anlegen.
+// 4. Datenbank neu aufbauen, Benutzer anlegen und die sieben Beispiele über die echte API einspielen.
 console.log(
   'Hinweis: Setup setzt die lokale Datenbank zurück (`supabase db reset`); lokale Daten gehen verloren.',
 );
@@ -101,8 +101,21 @@ runOrFail(
   ['--env-file=.env.local', '--env-file=.env.admin.local', 'scripts/seed-users.mjs'],
   undefined,
 );
-ok('Migrationen und Testdaten eingespielt');
-ok('.env.local geschrieben');
+ok('Migrationen eingespielt, Benutzer und KI-Dienst angelegt');
+runOrFail(
+  'Das Einspielen der Beispiele',
+  process.execPath,
+  [
+    '--import',
+    'tsx',
+    '--env-file=.env.local',
+    '--env-file=.env.admin.local',
+    'scripts/seed-beispiele.ts',
+  ],
+  'Einzeln wiederholen: `npm run seed:beispiele` (nach `supabase db reset` und scripts/seed-users.mjs).',
+  { show: true },
+);
+ok('.env.local geschrieben (mit Stichtag und zufälligem Passwort des KI-Dienstes)');
 ok('.env.admin.local geschrieben (geheimer Schlüssel, nur für Seed und Tests)');
 
 console.log(`

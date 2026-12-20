@@ -7,5 +7,5 @@
     "types": ["node"],
     "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.api-test.tsbuildinfo"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "../../scripts/seed-beispiele.ts"]
 }

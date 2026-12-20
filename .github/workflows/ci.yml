@@ -129,8 +129,10 @@ jobs:
           writeFileSync('.env.admin.local', buildEnvAdmin(status), { mode: 0o600 });
           JS
       - run: supabase db reset
-      - name: Demo-Benutzer anlegen
+      - name: Demo-Benutzer und KI-Dienst anlegen
         run: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs
+      - name: Beispiele über die API einspielen
+        run: npm run seed:beispiele
       - run: npm run test:integration
 
   e2e:

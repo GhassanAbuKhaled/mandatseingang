@@ -47,7 +47,40 @@ describe('buildEnvLocal', () => {
     expect(lines).toContain('SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
     expect(lines).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55431');
     expect(lines).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy');
-    expect(lines).toContain('AI_PROVIDER=mock');
+  });
+
+  it('Mandatseingang: aufgezeichnete KI-Antworten und der Stichtag der Beispiele', () => {
+    expect(lines).toContain('AI_PROVIDER=recorded');
+    expect(lines).toContain('STICHTAG=2026-12-20');
+    expect(lines).not.toContain('AI_PROVIDER=mock');
+  });
+
+  it('erzeugt ein zufälliges Passwort für den KI-Dienst, je Aufruf ein anderes', () => {
+    const passwort = (text: string) =>
+      text
+        .split('\n')
+        .find((l) => l.startsWith('KI_DIENST_PASSWORT='))
+        ?.split('=')[1];
+    const erstes = passwort(text);
+    expect(erstes).toMatch(/^[A-Za-z0-9_-]{32,}$/);
+    expect(passwort(buildEnvLocal(parseStatusEnv(STATUS)))).not.toBe(erstes);
+    expect(buildEnvLocal(parseStatusEnv(STATUS), '', () => 'fest').split('\n')).toContain(
+      'KI_DIENST_PASSWORT=fest',
+    );
+  });
+
+  it('behält ein vorhandenes KI-Dienst-Passwort, einen eigenen Stichtag und Anbieter', () => {
+    const next = buildEnvLocal(
+      parseStatusEnv(STATUS),
+      'KI_DIENST_PASSWORT=bleibt\nSTICHTAG=2027-01-15\nAI_PROVIDER=mock\n',
+      () => 'neu',
+    ).split('\n');
+    expect(next).toContain('KI_DIENST_PASSWORT=bleibt');
+    expect(next).not.toContain('KI_DIENST_PASSWORT=neu');
+    expect(next).toContain('STICHTAG=2027-01-15');
+    expect(next).not.toContain('STICHTAG=2026-12-20');
+    expect(next).toContain('AI_PROVIDER=mock');
+    expect(next.filter((l) => l.startsWith('KI_DIENST_PASSWORT='))).toHaveLength(1);
   });
 
   it('nennt im Kopf, dass das Setup die lokale Datenbank zurücksetzt', () => {
@@ -61,7 +94,7 @@ describe('buildEnvLocal', () => {
     ).split('\n');
     expect(next).toContain('ANTHROPIC_API_KEY=sk-dummy');
     expect(next).toContain('AI_PROVIDER=claude');
-    expect(next).not.toContain('AI_PROVIDER=mock');
+    expect(next).not.toContain('AI_PROVIDER=recorded');
     expect(next).toContain('SUPABASE_URL=http://127.0.0.1:55431');
     expect(next).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55431');
     expect(next).not.toContain('SUPABASE_URL=http://alt');
