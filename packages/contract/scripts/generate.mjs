@@ -21,7 +21,7 @@ execFileSync(
     '-o',
     join(outDir, 'schema.d.ts'),
   ],
-  { stdio: 'inherit' },
+  { stdio: 'pipe' },
 );
 
 const spec = parse(readFileSync(yamlPath, 'utf8'));

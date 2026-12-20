@@ -87,8 +87,11 @@ export function createContractValidator(spec: OpenApiDocument): ContractValidato
     spec.components as { responses?: Record<string, Content> } | undefined
   )?.responses;
   const resolveResponse = (r: Content): Content => {
-    const name = r.$ref?.replace('#/components/responses/', '');
-    return name && responseComponents?.[name] ? responseComponents[name] : r;
+    if (!r.$ref) return r;
+    const name = r.$ref.replace('#/components/responses/', '');
+    const target = responseComponents?.[name];
+    if (!target) throw new Error(`Unbekannte Antwort-Referenz: ${r.$ref}`);
+    return target;
   };
 
   const cache = new Map<string, ValidateFunction | null>();

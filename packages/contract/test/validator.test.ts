@@ -88,6 +88,22 @@ describe('validateResponse', () => {
   });
 });
 
+describe('unknown response reference', () => {
+  it('throws instead of treating it as "no content"', () => {
+    const broken = createContractValidator({
+      paths: {
+        '/x': {
+          get: { operationId: 'x', responses: { '404': { $ref: '#/components/responses/Fehlt' } } },
+        },
+      },
+      components: { responses: {} },
+    });
+    expect(() => broken.validateResponse('x', 404, undefined)).toThrow(
+      'Unbekannte Antwort-Referenz: #/components/responses/Fehlt',
+    );
+  });
+});
+
 describe('unknown operation', () => {
   it('throws', () => {
     expect(() => v.validateRequestBody('gibtEsNicht', {})).toThrow(
@@ -100,10 +116,13 @@ describe('unknown operation', () => {
 });
 
 describe('generated files', () => {
-  it('are current', () => {
+  it('are current', { timeout: 30_000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'contract-'));
     try {
-      execFileSync('node', ['scripts/generate.mjs', dir], { cwd: join(import.meta.dirname, '..') });
+      execFileSync(process.execPath, ['scripts/generate.mjs', dir], {
+        cwd: join(import.meta.dirname, '..'),
+        stdio: 'pipe',
+      });
       for (const f of ['schema.d.ts', 'spec.generated.ts']) {
         const committed = readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
         expect(
