@@ -1,5 +1,6 @@
+import type { Role } from '@plattform/auth';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router';
 import { commit, repoUrl, version } from './env.ts';
 import { kurzerCommit, repoLinks } from './lib/repo-links.ts';
@@ -12,7 +13,11 @@ import { DemoBanner } from './shell/demo-banner.tsx';
 import { Footer } from './shell/footer.tsx';
 import { RollenWechsel } from './shell/rollen-wechsel.tsx';
 
-const ROLLEN_LABEL = { mandant: 'Mandant', sachbearbeitung: 'Sachbearbeitung', partner: 'Partner' };
+const ROLLEN_LABEL = {
+  mandant: 'Mandant',
+  sachbearbeitung: 'Sachbearbeitung',
+  partner: 'Partner',
+} as const satisfies Record<Role, string>;
 
 /** Rahmen jeder Seite: Kopf, Demo-Hinweis, Inhalt (oder Anmeldung), Fußzeile. */
 export function Layout() {
@@ -21,6 +26,15 @@ export function Layout() {
   const queryClient = useQueryClient();
   const [meldung, setMeldung] = useState('');
   const links = repoLinks(repoUrl);
+
+  // Abgemeldet, egal wie (Knopf, 401 der API, anderer Tab): keine Daten der vorigen Person im
+  // Abfrage-Speicher lassen.
+  const angemeldet = session.me !== null;
+  const warAngemeldet = useRef(angemeldet);
+  useEffect(() => {
+    if (warAngemeldet.current && !angemeldet) queryClient.clear();
+    warAngemeldet.current = angemeldet;
+  }, [angemeldet, queryClient]);
 
   const nav: NavEintrag[] = [
     { to: '/', label: 'Start' },
@@ -44,10 +58,7 @@ export function Layout() {
       aktion={
         <button
           type="button"
-          onClick={() => {
-            session.signOut();
-            queryClient.clear(); // keine Daten der vorigen Person im Speicher lassen
-          }}
+          onClick={() => session.signOut()}
           className="inline-flex min-h-11 cursor-pointer items-center px-1 text-[13px] font-medium text-brand underline underline-offset-2 hover:text-ink"
         >
           Abmelden

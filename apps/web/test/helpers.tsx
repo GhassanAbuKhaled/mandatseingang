@@ -52,5 +52,9 @@ export function renderApp(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return { ...render(<App store={store} router={router} queryClient={queryClient} />), router };
+  return {
+    ...render(<App store={store} router={router} queryClient={queryClient} />),
+    router,
+    queryClient,
+  };
 }

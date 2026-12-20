@@ -12,7 +12,7 @@ export interface Session {
   status: 'laden' | 'bereit';
   me: Me | null;
   token: string | null;
-  /** Dauerhaftes Problem (z. B. fehlende Einstellungen), sonst `null`. */
+  /** Dauerhaftes Problem (z. B. fehlende Einstellungen) oder Grund einer automatischen Abmeldung, sonst `null`. */
   fehler: string | null;
   /** Nur Supabase-Modus. Wirft einen Fehler mit deutscher Meldung. */
   signIn?(email: string, password: string): Promise<void>;

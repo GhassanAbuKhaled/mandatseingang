@@ -29,6 +29,7 @@ const MELDUNG = {
     'Supabase ist nicht erreichbar. Läuft das lokale Supabase? Starten Sie es mit: npx supabase start',
   keineRolle: 'Ihr Konto hat keine gültige Rolle. Melden Sie sich mit einem der Demo-Konten an.',
   apiWeg: 'Die API ist nicht erreichbar. Läuft npm run dev?',
+  abgelaufen: 'Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.',
   unbekannt: 'Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
 } as const;
 
@@ -58,7 +59,27 @@ export function createSupabaseSession(options: SupabaseSessionOptions = {}): Ses
     signIn,
     signOut,
   });
-  const api = createApiClient({ fetch: options.fetch, getToken: () => store.get().token });
+  const apiFetch = options.fetch ?? ((req: Request) => globalThis.fetch(req));
+  const api = createApiClient({
+    fetch: async (req) => {
+      const response = await apiFetch(req);
+      if (response.status === 401) abgelaufen(req);
+      return response;
+    },
+    getToken: () => store.get().token,
+  });
+
+  /**
+   * Die API lehnt das Token der laufenden Sitzung ab (abgelaufen, widerrufen): abmelden und das
+   * auf der Anmeldeseite sagen, statt die Seite mit einem Ladefehler stehen zu lassen. Anfragen
+   * ohne Sitzung (Anmeldung, Wiederherstellung) oder mit einem älteren Token zählen nicht.
+   */
+  function abgelaufen(req: Request): void {
+    const { me, token } = store.get();
+    if (!me || !token || req.headers.get('Authorization') !== `Bearer ${token}`) return;
+    store.set({ me: null, token: null, fehler: MELDUNG.abgelaufen });
+    void auth?.signOut().catch(() => undefined);
+  }
 
   /** Fragt die API, wer zu diesem Token gehört. Wirft mit deutscher Meldung. */
   async function ladeMe(token: string): Promise<Me> {

@@ -1,5 +1,5 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AuthUser } from '@plattform/auth';
 import { createApp, createMemoryStore } from 'api';
@@ -48,6 +48,16 @@ function fakeAuth(options: { sitzung?: Sitzung; tokenFuer?: Record<string, strin
 
 const bereit = async (store: ReturnType<typeof createSupabaseSession>) =>
   vi.waitFor(() => expect(store.getSnapshot().status).toBe('bereit'));
+
+const ABGELAUFEN = 'Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.';
+
+/** Der Rückruf, den die Sitzung bei `onAuthStateChange` angemeldet hat. */
+function authEreignis(auth: ReturnType<typeof fakeAuth>) {
+  const calls = auth.onAuthStateChange.mock.calls as unknown as Array<
+    [(event: string, session: unknown) => void]
+  >;
+  return calls[0]![0];
+}
 
 describe('Supabase-Sitzung', () => {
   it('startet ohne gespeicherte Sitzung abgemeldet', async () => {
@@ -124,11 +134,67 @@ describe('Supabase-Sitzung', () => {
     expect(auth.signOut).toHaveBeenCalled();
   });
 
+  it('meldet bei 401 der API während der Sitzung ab, mit deutschem Hinweis', async () => {
+    const auth = fakeAuth({ sitzung: { access_token: 'tok-partner' } });
+    const tokens: Record<string, AuthUser | null> = { 'tok-partner': partner };
+    const store = createSupabaseSession({ auth, fetch: apiMit(tokens) });
+    await bereit(store);
+    expect(store.getSnapshot().me).not.toBeNull();
+
+    tokens['tok-partner'] = null; // Token serverseitig ungültig (z. B. abgelaufen)
+    const { response } = await store.api.GET('/notizen');
+    expect(response.status).toBe(401);
+    expect(store.getSnapshot()).toMatchObject({ me: null, token: null, fehler: ABGELAUFEN });
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it('ignoriert eine 401 für ein altes Token nach der Erneuerung', async () => {
+    const auth = fakeAuth({ sitzung: { access_token: 'tok-alt' } });
+    const tokens: Record<string, AuthUser | null> = { 'tok-alt': partner, 'tok-neu': partner };
+    const store = createSupabaseSession({ auth, fetch: apiMit(tokens) });
+    await bereit(store);
+    authEreignis(auth)('TOKEN_REFRESHED', { access_token: 'tok-neu' });
+    tokens['tok-alt'] = null;
+    await store.api.GET('/notizen', { headers: { Authorization: 'Bearer tok-alt' } });
+    expect(store.getSnapshot()).toMatchObject({ token: 'tok-neu', fehler: null });
+    expect(store.getSnapshot().me).not.toBeNull();
+  });
+
   it('nennt fehlende Supabase-Einstellungen', async () => {
     const store = createSupabaseSession({ url: '', key: '', fetch: apiMit({}) });
     await bereit(store);
     expect(store.getSnapshot().fehler).toMatch(/VITE_SUPABASE_URL/);
     await expect(store.getSnapshot().signIn!('a@b.de', 'x')).rejects.toThrow(/npm run setup/);
+  });
+});
+
+describe('Sitzung in der Oberfläche (Supabase-Modus)', () => {
+  it('zeigt nach einer 401 der API die Anmeldung mit Hinweis statt eines Ladefehlers', async () => {
+    const tokens: Record<string, AuthUser | null> = { 'tok-partner': partner };
+    const store = createSupabaseSession({
+      auth: fakeAuth({ sitzung: { access_token: 'tok-partner' } }),
+      fetch: apiMit(tokens),
+    });
+    const { router } = renderApp('/', store);
+    await screen.findByRole('heading', { name: 'Ihr Prototyp läuft.', level: 1 });
+
+    tokens['tok-partner'] = null;
+    await act(() => router.navigate('/notizen'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(ABGELAUFEN);
+    expect(screen.getByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/konnten nicht geladen werden/)).not.toBeInTheDocument();
+  });
+
+  it('leert den Abfrage-Speicher, wenn ein anderer Tab abmeldet (SIGNED_OUT)', async () => {
+    const auth = fakeAuth({ sitzung: { access_token: 'tok-partner' } });
+    const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': partner }) });
+    const { queryClient } = renderApp('/notizen', store);
+    await screen.findByRole('table', { name: 'Notizen' });
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['notizen'] })).not.toHaveLength(0);
+
+    act(() => authEreignis(auth)('SIGNED_OUT', null));
+    expect(await screen.findByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 });
 
