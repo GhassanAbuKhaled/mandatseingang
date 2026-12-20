@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { createDemoAuth, DEMO_USERS } from '../src/index.ts';
+import type { AuthUser } from '@plattform/auth';
+import { bearer, expectContract, makeApp, mara, paula, sven } from './helpers.ts';
+
+describe('Anmeldung', () => {
+  it('ohne Header: 401', async () => {
+    const { app } = makeApp();
+    const res = await app.request('/api/me');
+    expect(res.status).toBe(401);
+    await expectContract(res, 'getMe');
+  });
+
+  it('unbekanntes Token: 401', async () => {
+    const { app } = makeApp();
+    const res = await app.request('/api/notizen', {
+      headers: { authorization: 'Bearer demo:unknown' },
+    });
+    expect(res.status).toBe(401);
+    await expectContract(res, 'listNotizen');
+  });
+
+  it('ohne Bearer-Schema: 401', async () => {
+    const { app } = makeApp();
+    const res = await app.request('/api/me', { headers: { authorization: `demo:${mara.id}` } });
+    expect(res.status).toBe(401);
+  });
+
+  it('Benutzer mit ungültiger Rolle: 401', async () => {
+    const broken = { ...mara, role: 'chef' } as unknown as AuthUser;
+    const { app } = makeApp({ auth: createDemoAuth([broken]) });
+    const res = await app.request('/api/me', { headers: bearer(broken) });
+    expect(res.status).toBe(401);
+  });
+
+  it('/api/health braucht kein Token', async () => {
+    const { app } = makeApp();
+    const res = await app.request('/api/health');
+    expect(res.status).toBe(200);
+    expect(await expectContract(res, 'health')).toEqual({ status: 'ok', ki: 'keine' });
+  });
+
+  it('/api/health nennt die KI', async () => {
+    const { app } = makeApp({ ai: { name: 'mock' } });
+    const res = await app.request('/api/health');
+    expect(await expectContract(res, 'health')).toEqual({ status: 'ok', ki: 'mock' });
+  });
+
+  it.each([mara, sven, paula])('/api/me liefert $name', async (user) => {
+    const { app } = makeApp();
+    const res = await app.request('/api/me', { headers: bearer(user) });
+    expect(res.status).toBe(200);
+    expect(await expectContract(res, 'getMe')).toEqual({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      rolle: user.role,
+    });
+  });
+
+  it('kennt genau die drei Demo-Benutzer', () => {
+    expect(DEMO_USERS.map((u) => u.role)).toEqual(['mandant', 'sachbearbeitung', 'partner']);
+  });
+});
