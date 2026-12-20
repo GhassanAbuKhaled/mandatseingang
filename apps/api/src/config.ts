@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { istKalenderdatum } from './domain/stichtag.ts';
 
 export interface Config {
   port: number;
@@ -10,14 +11,17 @@ export interface Config {
   openaiCompatUrl?: string;
   openaiCompatKey?: string;
   openaiCompatModel?: string;
+  /** „Heute“ der Triage (`JJJJ-MM-TT`, 09:00 Uhr Berlin); ohne: echte Zeit. */
+  stichtag?: string;
+  /** Passwort des technischen Benutzers ki-dienst; ohne: keine Triage beim Anlegen. */
+  kiDienstPasswort?: string;
 }
 
-// Leere Werte (`NAME=` in .env) zählen als nicht gesetzt.
-const text = z.preprocess(
-  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-  z.string(),
-);
-const optionalText = text.optional();
+// Leere Werte (`NAME=` in .env) zählen als nicht gesetzt, auch bei optionalen Variablen.
+const leerAlsFehlend = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const text = z.preprocess(leerAlsFehlend, z.string());
+const optionalText = z.preprocess(leerAlsFehlend, z.string().optional());
 
 const schema = z
   .object({
@@ -35,6 +39,8 @@ const schema = z
     OPENAI_COMPAT_URL: optionalText,
     OPENAI_COMPAT_KEY: optionalText,
     OPENAI_COMPAT_MODEL: optionalText,
+    STICHTAG: z.preprocess(leerAlsFehlend, z.string().trim().refine(istKalenderdatum).optional()),
+    KI_DIENST_PASSWORT: optionalText,
   })
   .superRefine((env, ctx) => {
     const need = (name: string, value: string | undefined) => {
@@ -77,5 +83,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(e.OPENAI_COMPAT_URL && { openaiCompatUrl: e.OPENAI_COMPAT_URL }),
     ...(e.OPENAI_COMPAT_KEY && { openaiCompatKey: e.OPENAI_COMPAT_KEY }),
     ...(e.OPENAI_COMPAT_MODEL && { openaiCompatModel: e.OPENAI_COMPAT_MODEL }),
+    ...(e.STICHTAG && { stichtag: e.STICHTAG }),
+    ...(e.KI_DIENST_PASSWORT && { kiDienstPasswort: e.KI_DIENST_PASSWORT }),
   };
 }

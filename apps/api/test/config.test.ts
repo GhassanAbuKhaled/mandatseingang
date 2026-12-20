@@ -80,6 +80,19 @@ describe('loadConfig', () => {
     );
   });
 
+  it('Stichtag und Passwort des KI-Dienstes (beide optional)', () => {
+    expect(
+      loadConfig({ ...basis, STICHTAG: '2026-12-20', KI_DIENST_PASSWORT: 'geheim' }),
+    ).toMatchObject({ stichtag: '2026-12-20', kiDienstPasswort: 'geheim' });
+    const ohne = loadConfig({ ...basis, STICHTAG: ' ', KI_DIENST_PASSWORT: '' });
+    expect(ohne).not.toHaveProperty('stichtag');
+    expect(ohne).not.toHaveProperty('kiDienstPasswort');
+  });
+
+  it.each(['2026-02-30', '20.12.2026', 'morgen'])('ungültiger STICHTAG %s: Fehler', (tag) => {
+    expect(() => loadConfig({ ...basis, STICHTAG: tag })).toThrow(/^Ungültige Werte: STICHTAG\./);
+  });
+
   it('trennt fehlende und ungültige Werte in einer Meldung', () => {
     expect(() => loadConfig({ SUPABASE_URL: 'kein-url', PORT: '0' })).toThrow(
       /^Fehlende Umgebungsvariablen: SUPABASE_PUBLISHABLE_KEY\. Ungültige Werte: PORT, SUPABASE_URL\./,

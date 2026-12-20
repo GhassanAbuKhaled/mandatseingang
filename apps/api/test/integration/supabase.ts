@@ -18,6 +18,14 @@ export const TEST_USERS = {
     appMetadata: { role: 'chef' },
     userMetadata: { name: 'Unbekannte Rolle' },
   },
+  // Technischer Benutzer wie `ki-dienst@musterkanzlei.test` (Rolle `ki_dienst`): darf nur Triagen
+  // einfügen; die API lehnt sein Token ab (keine Rolle der App).
+  kiDienst: {
+    id: '00000000-0000-4000-8000-0000000000f3',
+    email: 'ki-dienst-test@musterkanzlei.test',
+    appMetadata: { role: 'ki_dienst' },
+    userMetadata: { name: 'KI-Dienst (Test)' },
+  },
 } as const;
 
 export type TokenName = 'mandant' | 'sachbearbeitung' | 'partner' | keyof typeof TEST_USERS;

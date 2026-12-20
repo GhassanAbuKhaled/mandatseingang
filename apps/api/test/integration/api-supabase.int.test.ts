@@ -28,6 +28,8 @@ describe('Anmeldung über Supabase', () => {
       email: user.email,
       name: user.name,
       rolle: user.role,
+      // Firma aus `personen` (seed-users), nur für Mandant:innen.
+      ...(user.role === 'mandant' && { unternehmen: 'Musterwerke GmbH' }),
     });
   });
 

@@ -11,7 +11,7 @@ import { DEMO_PERSONEN } from '../domain/personen.ts';
 import { istOffen, STATUS_NACH_AKTION, wirksameEinordnung } from '../domain/regeln.ts';
 import { kalendertag } from '../domain/stichtag.ts';
 import type { TriageErgebnis } from '../domain/triage.ts';
-import { triageAntwortSchema } from '../domain/triage-schema.ts';
+import { pruefungenSchema, trefferSchema, triageAntwortSchema } from '../domain/triage-schema.ts';
 import {
   AKTIONEN,
   DRINGLICHKEITEN,
@@ -81,28 +81,7 @@ const anfrageSchema = z.object({
   geoeffnetVon: kennung.nullable(),
   erstelltAm: zeitpunkt,
 });
-const trefferSchema = z.object({
-  passage: z.object({
-    id: kennung,
-    dokument: z.string(),
-    titel: z.string(),
-    abschnitt: z.string().optional(),
-    art: z.string(),
-    text: z.string(),
-    quelleUrl: z.string().optional(),
-  }),
-  score: z.number(),
-  rank: z.number().int().min(1),
-  method: z.enum(['bm25', 'vektor', 'hybrid']),
-  matchedTerms: z.array(z.string()),
-  ranks: z.object({ bm25: z.number().int().optional(), vektor: z.number().int().optional() }),
-});
 const anzahl = z.number().int().min(0);
-const pruefungenSchema = z.object({
-  formatGueltig: z.boolean(),
-  zitate: z.object({ woertlich: anzahl, gesamt: anzahl }),
-  quellen: z.object({ ausSuche: anzahl, gesamt: anzahl }),
-});
 const herkunft = z.enum(['live', 'aufgezeichnet', 'regelbasiert']);
 const triageBasis = {
   id: kennung,

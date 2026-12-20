@@ -32,3 +32,33 @@ export const triageAntwortSchema = z.object({
 });
 
 export type TriageAntwort = z.infer<typeof triageAntwortSchema>;
+
+// Gespeicherte Form der Triage (Memory-Store, Supabase): Was beim Lesen nicht passt, gilt als
+// beschädigt statt später in einer Route zu scheitern.
+
+/** Treffer der Suche (`Hit` aus @plattform/ai). */
+export const trefferSchema = z.object({
+  passage: z.object({
+    id: z.string().min(1),
+    dokument: z.string(),
+    titel: z.string(),
+    abschnitt: z.string().optional(),
+    art: z.string(),
+    text: z.string(),
+    quelleUrl: z.string().optional(),
+  }),
+  score: z.number(),
+  rank: z.number().int().min(1),
+  method: z.enum(['bm25', 'vektor', 'hybrid']),
+  matchedTerms: z.array(z.string()),
+  ranks: z.object({ bm25: z.number().int().optional(), vektor: z.number().int().optional() }),
+});
+
+const anzahl = z.number().int().min(0);
+
+/** Ergebnis der Prüfungen (`Triage.pruefungen` im Vertrag). */
+export const pruefungenSchema = z.object({
+  formatGueltig: z.boolean(),
+  zitate: z.object({ woertlich: anzahl, gesamt: anzahl }),
+  quellen: z.object({ ausSuche: anzahl, gesamt: anzahl }),
+});
