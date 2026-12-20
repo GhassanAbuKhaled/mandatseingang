@@ -1,1 +1,228 @@
-{}
+{
+  "33be7dbc89829667a6147af0652a3be600793104767683d9910fcb16fe8c1311": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:46:19.835Z",
+    "data": {
+      "rechtsgebiet": "energierecht",
+      "dringlichkeit": "mittel",
+      "dringlichkeitGrund": "Die Achtwochenfrist des § 8 Abs. 6 EEG ist, wenn die Unterlagen vom 02.10.2026 vollständig waren, bereits am 27.11.2026 abgelaufen; eine neue Frist läuft nicht, aber das Bauvorhaben im Frühjahr erfordert zeitnahes Handeln.",
+      "zusammenfassung": "Die Energiegenossenschaft hat am 15.09.2026 für eine 750-kWp-PV-Freiflächenanlage ein Netzanschlussbegehren gestellt und nachgeforderte Unterlagen am 02.10.2026 eingereicht. Der Netzbetreiber hat weder Zeitplan noch Kostenvoranschlag übermittelt und verweist mündlich auf ein ausgelastetes Netz. Die Mandantin fragt, wie sie den Anschluss vor dem geplanten Baubeginn im Frühjahr voranbringen kann.",
+      "fristen": [
+        {
+          "beschreibung": "Achtwochenfrist nach § 8 Abs. 6 EEG ab Eingang der erforderlichen Informationen (hier angenommen: 02.10.2026, Ende 27.11.2026) für Zeitplan, Netzverträglichkeitsprüfung und Kostenvoranschlag; bei Anlagen über 30 kW gilt nicht die Monatsfrist des Abs. 7. Ob die Unterlagen vollständig waren, ist zu klären.",
+          "kurz": "Achtwochenfrist Netzbetreiber",
+          "datum": "2026-11-27",
+          "zitat": "die nachgeforderten Unterlagen am 02.10.2026 eingereicht",
+          "quelleId": "eeg-8"
+        },
+        {
+          "beschreibung": "Zeitplan für die Bearbeitung des Netzanschlussbegehrens nach § 8 Abs. 5 EEG ist unverzüglich nach Eingang zu übermitteln; ein festes Datum ergibt sich nicht, da \"unverzüglich\" keine Kalenderfrist ist.",
+          "kurz": "Bearbeitungszeitplan unverzüglich",
+          "datum": null,
+          "zitat": "Das Netzanschlussbegehren haben wir am 15.09.2026 beim örtlichen Netzbetreiber gestellt",
+          "quelleId": "eeg-8"
+        }
+      ],
+      "offeneFragen": [
+        "Hat der Netzbetreiber den Eingang des Anschlussbegehrens und der Unterlagen vom 02.10.2026 bestätigt, und gibt es Nachweise zum Zugang?",
+        "Waren mit den Unterlagen vom 02.10.2026 alle vom Netzbetreiber geforderten Informationen vollständig eingereicht, oder fehlt noch etwas?",
+        "Gibt es bisher schriftlichen Austausch mit dem Netzbetreiber, insbesondere zur Auslastung des Netzes, oder nur Telefonate?",
+        "Welcher Verknüpfungspunkt und welche Spannungsebene sind beantragt, und gibt es einen alternativen Verknüpfungspunkt?",
+        "Hat der Netzbetreiber den Anschluss ausdrücklich abgelehnt oder nur nicht beantwortet?"
+      ],
+      "quellen": [
+        "eeg-8",
+        "lf-netzanschluss-streit",
+        "mf-solarpark-anschluss",
+        "enwg-17"
+      ]
+    }
+  },
+  "3abba1dfa348b20d0826f49430385ab297343ae2501637995ea2980dbb730b1d": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:46:04.231Z",
+    "data": {
+      "rechtsgebiet": "energierecht",
+      "dringlichkeit": "mittel",
+      "dringlichkeitGrund": "Die einmonatige Beschwerdefrist beginnt mit der Zustellung, deren Datum noch offen ist; bei Zustellung frühestens am Datum des Bescheids (09.12.2026) könnte sie schon Anfang Januar 2027 enden.",
+      "zusammenfassung": "Die Stadtwerke Beispielstadt haben von der Landesregulierungsbehörde eine Festlegung der Netzentgelte für ihr Stromverteilernetz erhalten, die deutlich unter den beantragten Entgelten liegt. Sie wollen dagegen vorgehen und fragen nach der Frist und den benötigten Unterlagen. Das Zustellungsdatum wird derzeit von der Poststelle ermittelt.",
+      "fristen": [
+        {
+          "beschreibung": "Beschwerde binnen eines Monats ab Zustellung schriftlich beim zuständigen Oberlandesgericht (§ 78 Abs. 1 EnWG). Das Datum bleibt offen, weil der Zustellungszeitpunkt fehlt; der Bescheid ist auf den 09.12.2026 datiert.",
+          "kurz": "Beschwerdefrist",
+          "datum": null,
+          "zitat": "Der Bescheid ist auf den 09.12.2026 datiert",
+          "quelleId": "lf-netzentgelt-beschwerde"
+        },
+        {
+          "beschreibung": "Beschwerdebegründung binnen eines Monats nach Einlegung der Beschwerde, auf Antrag verlängerbar (§ 78 Abs. 3 EnWG). Das Datum bleibt offen, weil die Beschwerde noch nicht eingelegt ist.",
+          "kurz": "Begründungsfrist",
+          "datum": null,
+          "zitat": "Wir möchten dagegen vorgehen.",
+          "quelleId": "lf-netzentgelt-beschwerde"
+        }
+      ],
+      "offeneFragen": [
+        "Wann genau und auf welchem Weg ist der Bescheid zugegangen (Zustellungsnachweis, Eingangsstempel, Umschlag)?",
+        "Waren die Stadtwerke am Verfahren vor der Regulierungsbehörde beteiligt, und in welcher Form?",
+        "Wie lautet das Aktenzeichen, und liegt die vollständige Entscheidung vor?",
+        "Welche eigenen Stellungnahmen und Anträge wurden im Verwaltungsverfahren eingereicht?",
+        "Welche Entgelte und welche Jahre sind betroffen, und wie weichen sie vom Antrag ab?"
+      ],
+      "quellen": [
+        "lf-netzentgelt-beschwerde",
+        "mf-stadtwerke-netzentgelt"
+      ]
+    }
+  },
+  "676451c5943793f1d11a1f6d3635aea9f05dd6fe23da6b0020740175eca79888": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:45:53.576Z",
+    "data": {
+      "rechtsgebiet": "arbeitsrecht",
+      "dringlichkeit": "hoch",
+      "dringlichkeitGrund": "Die dreiwöchige Klagefrist nach § 4 KSchG läuft ab Zugang der Kündigung (15.12.2026) und endet voraussichtlich am 05.01.2027, also über die Feiertage; ein Fristversäumnis ließe die Kündigung wirksam werden.",
+      "zusammenfassung": "Der Mandant, seit März 2019 in einem Betrieb mit ca. 120 Beschäftigten und Betriebsrat tätig, hat eine Arbeitgeberkündigung aus „betrieblichen Gründen“ zum 31.01.2027 erhalten. Er fragt, ob die Kündigungsfrist stimmt, ob er sich wehren kann und bis wann er handeln muss. Nach § 622 Abs. 2 BGB dürfte bei über fünf Jahren Betriebszugehörigkeit eine Frist von zwei Monaten zum Monatsende gelten, sodass der Termin 31.01.2027 zu früh erscheint (vorbehaltlich Tarifvertrag oder Vertrag). Das KSchG ist anwendbar, die soziale Rechtfertigung ist zu prüfen.",
+      "fristen": [
+        {
+          "beschreibung": "Klagefrist Kündigungsschutzklage: drei Wochen ab Zugang der schriftlichen Kündigung (§ 4 Satz 1 KSchG). Angesetzt ist Zugang am 15.12.2026 (frühestes mögliches Datum), Fristende somit 05.01.2027. Der Mandant schreibt jedoch „gestern“, was zum heutigen Datum nicht passt; der Zugangstag ist zu bestätigen.",
+          "kurz": "Klagefrist KSchG",
+          "datum": "2027-01-05",
+          "zitat": "hat mir mein Arbeitgeber die Kündigung zum 31.01.2027 per Boten nach Hause bringen lassen",
+          "quelleId": "lf-kuendigung-klagefrist"
+        }
+      ],
+      "offeneFragen": [
+        "An welchem Tag und zu welcher Uhrzeit ist die Kündigung genau zugegangen (15.12.2026 oder, wie „gestern“ nahelegt, ein anderer Tag)?",
+        "Wurde die Kündigung schriftlich im Original mit Unterschrift übergeben, und kann das Schreiben samt Umschlag übermittelt werden?",
+        "Was regeln Arbeitsvertrag oder ein anwendbarer Tarifvertrag zur Kündigungsfrist?",
+        "Wurde der Betriebsrat angehört, hat er widersprochen, und gibt es Hinweise auf andere freie Arbeitsplätze im Unternehmen?",
+        "Wie alt ist der Mandant, bestehen Unterhaltspflichten oder eine Schwerbehinderung, und wie viele vergleichbare Kollegen gibt es?"
+      ],
+      "quellen": [
+        "lf-kuendigung-klagefrist",
+        "kschg-1",
+        "bgb-622",
+        "lf-fristennotiz"
+      ]
+    }
+  },
+  "81641c0178ad7f185129b86894f4e1befff147e35c963f0ccd7db9098c2fb6ea": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:45:37.568Z",
+    "data": {
+      "rechtsgebiet": "datenschutzrecht",
+      "dringlichkeit": "hoch",
+      "dringlichkeitGrund": "Die 72-Stunden-Frist für die Meldung an die Aufsichtsbehörde endet nach Kenntnis am 18.12.2026 gegen 7:30 Uhr voraussichtlich schon am 21.12.2026, also morgen.",
+      "zusammenfassung": "Die Beispiel Logistik AG hat am 18.12.2026 eine Sicherheitslücke im Kundenportal festgestellt, über die Unbefugte auf Namen, Lieferadressen und Telefonnummern von rund 2.300 Kunden zugreifen konnten. Gefragt ist, ob und bis wann der Vorfall der Datenschutzbehörde zu melden ist und ob die geplante Information der Betroffenen bis 22.12.2026 ausreicht.",
+      "fristen": [
+        {
+          "beschreibung": "Meldung an die Aufsichtsbehörde nach Art. 33 Abs. 1 DSGVO: unverzüglich, möglichst binnen 72 Stunden nach Kenntnis. Bei Kenntnis am 18.12.2026 gegen 7:30 Uhr endet die Frist am 21.12.2026 gegen 7:30 Uhr. Ob die Kenntnis des IT-Dienstleisters der Mandantin zugerechnet wird, ist noch zu klären.",
+          "kurz": "Meldefrist Aufsichtsbehörde (72 Std.)",
+          "datum": "2026-12-21",
+          "zitat": "am 18.12.2026 gegen 7:30 Uhr",
+          "quelleId": "lf-datenpanne-72h"
+        },
+        {
+          "beschreibung": "Benachrichtigung der Betroffenen nach Art. 34 DSGVO: nur bei voraussichtlich hohem Risiko, dann unverzüglich. Eine feste Frist gibt es nicht. Das Datum 22.12.2026 hat die Mandantin selbst gewählt. Ob ein hohes Risiko besteht, ist noch zu bewerten.",
+          "kurz": "Information der Betroffenen",
+          "datum": null,
+          "zitat": "Betroffenen würden wir gern bis spätestens 22.12.2026 informieren",
+          "quelleId": "lf-datenpanne-72h"
+        }
+      ],
+      "offeneFragen": [
+        "Wann genau hat die Beispiel Logistik AG selbst vom Vorfall erfahren, und wann hat der IT-Dienstleister sie informiert (ist er Auftragsverarbeiter)?",
+        "Wurde der Vorfall schon einer Aufsichtsbehörde gemeldet oder der Datenschutzbeauftragte eingebunden?",
+        "Ist bekannt, ob Daten tatsächlich abgeflossen sind oder nur ein Zugriff möglich war, und wie lange die Lücke bestand?",
+        "Welche Maßnahmen wurden neben der Abschaltung des Portals ergriffen, und wurde der Vorfall dokumentiert?",
+        "Sind auch Daten besonders schutzbedürftiger Personen betroffen, etwa mit Sperrvermerken, oder sind Missbrauchsfolgen wie Phishing absehbar?"
+      ],
+      "quellen": [
+        "lf-datenpanne-72h",
+        "mf-hackerangriff"
+      ]
+    }
+  },
+  "86f7b081faa74f16803a143ae6a5bf5c3708f26170fb74621eb9cbb29308724a": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:45:23.758Z",
+    "data": {
+      "rechtsgebiet": "vergaberecht",
+      "dringlichkeit": "hoch",
+      "dringlichkeitGrund": "Die Wartefrist von zehn Kalendertagen bei E-Mail-Versand endet bei Absendung am 14.12.2026 voraussichtlich am 24.12.2026, sodass Rüge und Nachprüfung sofort vorbereitet werden müssen.",
+      "zusammenfassung": "Die Musterwerke GmbH erhielt am 14.12.2026 per E-Mail die Vorabinformation, dass ihr Angebot in der Ausschreibung der Stadtwerke wegen eines angeblich unvollständigen Preisblatts nicht berücksichtigt wird. Sie hält das Preisblatt für vollständig und fragt, ob und bis wann sie gegen die Zuschlagsentscheidung vorgehen kann.",
+      "fristen": [
+        {
+          "beschreibung": "Wartefrist nach § 134 Abs. 2 GWB: zehn Kalendertage ab dem Tag nach Absendung der E-Mail. Das Enddatum ist nicht berechenbar, weil das Absendedatum fehlt; der Text nennt nur den Eingang am 14.12.2026. Bei Absendung am 14.12.2026 läge das Ende am 24.12.2026.",
+          "kurz": "Wartefrist",
+          "datum": null,
+          "zitat": "Am 14.12.2026 haben wir per E-Mail die Information erhalten",
+          "quelleId": "gwb-134"
+        }
+      ],
+      "offeneFragen": [
+        "Wann genau wurde die Vorabinformation abgesendet (Zeitstempel/Kopf der E-Mail)? Bitte die E-Mail vollständig weiterleiten.",
+        "Enthält die Information den Namen des Zuschlagsempfängers, die Gründe und den frühesten Zeitpunkt des Vertragsschlusses?",
+        "Hat die Musterwerke GmbH bereits gegenüber den Stadtwerken gerügt oder geantwortet, und gab es eine Reaktion?",
+        "Wie lässt sich die Vollständigkeit des Preisblatts belegen (eingereichte Unterlagen, Portal-Upload, Bestätigungen)?",
+        "Handelt es sich um ein europaweites Vergabeverfahren und wann haben Sie von dem behaupteten Mangel erstmals erfahren?"
+      ],
+      "quellen": [
+        "lf-vergabe-wartefrist",
+        "gwb-134"
+      ]
+    }
+  },
+  "b190248fb03ca15ae92aa0d3f48c188534288e00db1fdde4d89b781fb3b319a7": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:46:33.541Z",
+    "data": {
+      "rechtsgebiet": "sonstiges",
+      "dringlichkeit": "mittel",
+      "dringlichkeitGrund": "Das Anliegen ist unklar, aber das erwähnte Schreiben könnte eine Frist auslösen; deshalb ist es laut Leitfaden zeitnah (Rückruf innerhalb eines Arbeitstags) zu klären und bei Fristhinweisen sofort einer Anwältin oder einem Anwalt vorzulegen.",
+      "zusammenfassung": "Karin Beispiel bittet um einen Rückruf zu einem erhaltenen Schreiben, das sie telefonisch besprechen möchte. Art und Inhalt des Schreibens, das Rechtsgebiet sowie das Unternehmen und die Gegenseite sind nicht angegeben. Erreichbar ist sie werktags vormittags unter der angegebenen Nummer.",
+      "fristen": [],
+      "offeneFragen": [
+        "Von wem stammt das Schreiben und um welche Art von Schreiben handelt es sich (z. B. Kündigung, Vorabinformation, Bescheid, Auskunftsersuchen)?",
+        "Wann wurde das Schreiben abgesendet, zugestellt bzw. ist es zugegangen, und auf welchem Weg (z. B. E-Mail, Post)?",
+        "Nennt das Schreiben Fristen oder Termine?",
+        "Für welches Unternehmen meldet sich Frau Beispiel, und wer ist die Gegenseite (Interessenkonfliktprüfung)?"
+      ],
+      "quellen": [
+        "lf-mandatsannahme",
+        "lf-fristennotiz"
+      ]
+    }
+  },
+  "f284b91a435d34945a91ff367335ea4343ad001aff01ee9116dcf608f071f8ec": {
+    "model": "claude-sonnet-5-5",
+    "recordedAt": "2026-12-20T16:46:29.092Z",
+    "data": {
+      "rechtsgebiet": "gesellschaftsrecht",
+      "dringlichkeit": "mittel",
+      "dringlichkeitGrund": "Die Unterzeichnung ist für den 26.02.2027 geplant, also in gut zwei Monaten, sodass der 34-seitige englische Entwurf bis dahin geprüft sein muss, aber keine Frist innerhalb weniger Tage endet.",
+      "zusammenfassung": "Die Muster Ventures GmbH hat drei Gesellschafter, und ein Investor soll mit 15 % einsteigen. Gebeten wird um Prüfung des Entwurfs der Gesellschaftervereinbarung (34 Seiten, Englisch), vor allem zu Zustimmungsvorbehalten, Mitverkaufsrecht und Abberufung des Geschäftsführers. Unterzeichnet werden soll in der Gesellschafterversammlung am 26.02.2027.",
+      "fristen": [
+        {
+          "beschreibung": "Geplante Unterzeichnung der Gesellschaftervereinbarung in der Gesellschafterversammlung; bis dahin soll die Prüfung des Entwurfs abgeschlossen sein.",
+          "kurz": "Unterzeichnung / Prüfung",
+          "datum": "2027-02-26",
+          "zitat": "Unterschrieben werden soll in der Gesellschafterversammlung am 26.02.2027",
+          "quelleId": null
+        }
+      ],
+      "offeneFragen": [
+        "Können Sie uns den aktuellen Gesellschaftsvertrag, die Gesellschafterliste und bestehende Vereinbarungen zwischen den Gesellschaftern zur Verfügung stellen?",
+        "Wie soll der Einstieg des Investors mit 15 % erfolgen, durch Kapitalerhöhung oder durch Abtretung bestehender Geschäftsanteile?",
+        "Soll der Gesellschaftsvertrag im Zuge des Einstiegs angepasst werden, und gibt es dazu schon einen Entwurf oder einen Notartermin?",
+        "Sind alle drei Gesellschafter mit dem Entwurf einverstanden, und gibt es bereits Verhandlungsstände, Term Sheet oder Schriftverkehr mit dem Investor?",
+        "Welche Regelungen zu Zustimmungsvorbehalten, Mitverkaufsrecht und Abberufung des Geschäftsführers sind für Sie verhandelbar, und welche nicht?"
+      ],
+      "quellen": [
+        "lf-gesellschafterstreit",
+        "gmbhg-46"
+      ]
+    }
+  }
+}
