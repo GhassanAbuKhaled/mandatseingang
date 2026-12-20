@@ -38,6 +38,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/anfragen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anfragen auflisten
+         * @description Kanzlei: alle Anfragen mit Klassifikation. Mandant:in: nur die eigenen, ohne KI-Felder.
+         */
+        get: operations["listAnfragen"];
+        put?: never;
+        /**
+         * Anfrage stellen
+         * @description Nur Mandant:innen. Die Triage startet getrennt über `startTriage`.
+         */
+        post: operations["createAnfrage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/anfragen/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anfrage ansehen
+         * @description Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):
+         *     ohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.
+         */
+        get: operations["getAnfrage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/anfragen/{id}/oeffnen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anfrage öffnen
+         * @description Nur Kanzlei. Idempotent: setzt den Status von `neu` auf `in_pruefung`, setzt `geoeffnetVon`
+         *     und schreibt höchstens einen Verlaufseintrag (`geoeffnet`) pro Person. Eine bereits
+         *     entschiedene Anfrage bleibt unverändert (200, kein Fehler).
+         */
+        post: operations["openAnfrage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/anfragen/{id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * KI-Triage starten
+         * @description Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag. Das Ergebnis
+         *     wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler` geliefert,
+         *     nicht als Fehlerstatus. Bereits entschiedene Anfragen: 409.
+         */
+        post: operations["startTriage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/anfragen/{id}/entscheidungen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Entscheidung erfassen
+         * @description Nur Kanzlei. Regeln je `aktion`:
+         *     `annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);
+         *     `korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` und `begruendung` Pflicht;
+         *     `ablehnen` – `begruendung` Pflicht;
+         *     `weiterleiten` – `an` (Person der Kanzlei) und `begruendung` Pflicht.
+         *     Verstöße: 400. Die Anfrage wird dabei angenommen, abgelehnt oder weitergeleitet
+         *     (`korrigieren` nimmt sie mit den korrigierten Werten an). Bereits entschiedene Anfrage: 409.
+         */
+        post: operations["createEntscheidung"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/personen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personen der Kanzlei
+         * @description Nur Kanzlei. Auswahl für „Weiterleiten“ (Sachbearbeitung und Partner:innen).
+         */
+        get: operations["listPersonen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trainingsdaten exportieren
+         * @description Nur Kanzlei. Eine JSON-Zeile je Entscheidung (Anfrage, KI-Vorschlag, Entscheidung,
+         *     Vorher/Nachher), pseudonymisiert.
+         */
+        get: operations["exportTraining"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -55,12 +211,188 @@ export interface components {
             name: string;
             /** @enum {string} */
             rolle: "mandant" | "sachbearbeitung" | "partner";
+            /** @description Firma der Mandant:in (Vorbelegung im Formular), falls hinterlegt. */
+            unternehmen?: string;
         };
         Problem: {
             type: string;
             title: string;
             status: number;
             detail?: string;
+        };
+        /** @enum {string} */
+        Rechtsgebiet: "energierecht" | "vergaberecht" | "arbeitsrecht" | "gesellschaftsrecht" | "datenschutzrecht" | "sonstiges";
+        /** @enum {string} */
+        Dringlichkeit: "hoch" | "mittel" | "niedrig";
+        /** @enum {string} */
+        Status: "neu" | "in_pruefung" | "angenommen" | "abgelehnt" | "weitergeleitet";
+        /** @enum {string} */
+        Aktion: "annehmen" | "korrigieren" | "ablehnen" | "weiterleiten";
+        Person: {
+            /** Format: uuid */
+            id: string;
+            /** @description Anzeigename, z. B. „Sven S.“. */
+            name: string;
+            /** @enum {string} */
+            rolle: "mandant" | "sachbearbeitung" | "partner";
+        };
+        PersonenListe: {
+            eintraege: components["schemas"]["Person"][];
+        };
+        AnfrageNeu: {
+            betreff: string;
+            text: string;
+            unternehmen?: string;
+        };
+        Frist: {
+            beschreibung: string;
+            /** @description Kurzform für die Tabelle, z. B. „Wartefrist“. */
+            kurz: string;
+            /**
+             * Format: date
+             * @description Fehlt, wenn das Datum von offenen Fragen abhängt.
+             */
+            datum?: string;
+            /** @description Wörtliche Stelle aus dem Anfragetext. */
+            zitat: string;
+            /** @description `passageId` der Quelle, auf die sich die Frist stützt. */
+            quelleId?: string;
+        };
+        Treffer: {
+            passageId: string;
+            titel: string;
+            /** @description Art der Quelle, z. B. Gesetz, Leitfaden, Musterfall. */
+            art: string;
+            dokument: string;
+            abschnitt?: string;
+            auszug: string;
+            quelleUrl?: string;
+            rang: number;
+            /** @enum {string} */
+            methode: "bm25" | "vektor" | "hybrid";
+            /** @description „Warum gefunden“ – die Suchbegriffe, die getroffen haben. */
+            gefundeneBegriffe: string[];
+            /** @description Rang je Suchmethode („Stichwort Rang 1 · Vektor Rang 1“). */
+            raenge: {
+                bm25?: number;
+                vektor?: number;
+            };
+        };
+        Triage: {
+            /** Format: uuid */
+            id: string;
+            gueltig: boolean;
+            fehler: string[];
+            rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+            dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            dringlichkeitGrund?: string;
+            zusammenfassung?: string;
+            fristen: components["schemas"]["Frist"][];
+            offeneFragen: string[];
+            /** @description `passageId`s der im Vorschlag verwendeten Quellen (Teilmenge von `treffer`). */
+            quellen: string[];
+            /** @description Alle gefundenen Quellen; die Reihenfolge ergibt Q1 … Qn. */
+            treffer: components["schemas"]["Treffer"][];
+            pruefungen: {
+                formatGueltig: boolean;
+                zitate: {
+                    woertlich: number;
+                    gesamt: number;
+                };
+                quellen: {
+                    ausSuche: number;
+                    gesamt: number;
+                };
+            };
+            modell: string;
+            /** @enum {string} */
+            herkunft: "live" | "aufgezeichnet" | "regelbasiert";
+            /** Format: date-time */
+            aufgezeichnetAm?: string;
+            versuche: number;
+            /** Format: date-time */
+            erstelltAm: string;
+        };
+        Entscheidung: {
+            /** Format: uuid */
+            id: string;
+            aktion: components["schemas"]["Aktion"];
+            rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+            dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            begruendung?: string;
+            an?: components["schemas"]["Person"];
+            entschiedenVon: components["schemas"]["Person"];
+            /** @description Werte vor der Entscheidung (KI-Vorschlag bzw. frühere Werte). */
+            vorher: {
+                rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+                dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            };
+            /** Format: date-time */
+            erstelltAm: string;
+        };
+        /** @description Bedingte Pflichtfelder je `aktion` stehen in der Beschreibung der Operation `createEntscheidung`. */
+        EntscheidungNeu: {
+            aktion: components["schemas"]["Aktion"];
+            rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+            dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            begruendung?: string;
+            /** Format: uuid */
+            an?: string;
+        };
+        VerlaufEintrag: {
+            /** Format: date-time */
+            zeit: string;
+            /** @enum {string} */
+            art: "eingegangen" | "triage" | "geoeffnet" | "entschieden";
+            text: string;
+            person?: components["schemas"]["Person"];
+        };
+        /**
+         * @description Zeile der Eingangsliste. Die optionalen Kanzlei-Felder (`mandant`, `rechtsgebiet`,
+         *     `dringlichkeit`, `kiStatus`, `fristen`, `geoeffnetVon`, `zugewiesenAn`) fehlen in der
+         *     Ansicht der Mandant:in.
+         */
+        AnfrageKurz: {
+            /** Format: uuid */
+            id: string;
+            nummer: string;
+            betreff: string;
+            status: components["schemas"]["Status"];
+            /** Format: date-time */
+            erstelltAm: string;
+            unternehmen?: string;
+            mandant?: components["schemas"]["Person"];
+            rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+            dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            /**
+             * @description Zustand des KI-Vorschlags („fehlt“ = noch keine Triage).
+             * @enum {string}
+             */
+            kiStatus?: "gueltig" | "ungueltig" | "fehlt";
+            fristen?: components["schemas"]["Frist"][];
+            geoeffnetVon?: components["schemas"]["Person"];
+            zugewiesenAn?: components["schemas"]["Person"];
+        };
+        AnfrageListe: {
+            eintraege: components["schemas"]["AnfrageKurz"][];
+        };
+        /** @description `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon` und `zugewiesenAn` nur in der Kanzlei-Ansicht. */
+        AnfrageDetail: {
+            /** Format: uuid */
+            id: string;
+            nummer: string;
+            betreff: string;
+            text: string;
+            unternehmen?: string;
+            status: components["schemas"]["Status"];
+            /** Format: date-time */
+            erstelltAm: string;
+            mandant: components["schemas"]["Person"];
+            geoeffnetVon?: components["schemas"]["Person"];
+            zugewiesenAn?: components["schemas"]["Person"];
+            triage?: components["schemas"]["Triage"];
+            entscheidungen?: components["schemas"]["Entscheidung"][];
+            verlauf?: components["schemas"]["VerlaufEintrag"][];
         };
     };
     responses: {
@@ -109,8 +441,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Der Zustand der Anfrage erlaubt das nicht (z. B. bereits entschieden). */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    parameters: never;
+    parameters: {
+        AnfrageId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -156,6 +499,210 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listAnfragen: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["Status"];
+                rechtsgebiet?: components["schemas"]["Rechtsgebiet"];
+                dringlichkeit?: components["schemas"]["Dringlichkeit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Anfragen, sortiert nach Dringlichkeit, dann Eingang (neueste zuerst). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnfrageListe"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createAnfrage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnfrageNeu"];
+            };
+        };
+        responses: {
+            /** @description Die Anfrage wurde angelegt. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnfrageDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+        };
+    };
+    getAnfrage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AnfrageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Anfrage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnfrageDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openAnfrage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AnfrageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die geöffnete Anfrage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnfrageDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startTriage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AnfrageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Das Triage-Ergebnis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Triage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createEntscheidung: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AnfrageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntscheidungNeu"];
+            };
+        };
+        responses: {
+            /** @description Die Entscheidung wurde gespeichert. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnfrageDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listPersonen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Die Personen. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonenListe"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportTraining: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON Lines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

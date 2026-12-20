@@ -7,17 +7,8 @@ import { createContractValidator, spec } from '../src/index.ts';
 
 const v = createContractValidator(spec);
 
-describe('operations', () => {
-  it('lists exactly the 2 operations', () => {
-    expect(v.operations).toEqual([
-      { operationId: 'health', method: 'get', path: '/health' },
-      { operationId: 'getMe', method: 'get', path: '/me' },
-    ]);
-  });
-});
-
 // Anfrage-Validierung, Formate und 204: an einem eigenen Mini-Vertrag, weil der echte Vertrag
-// derzeit nur zwei lesende Operationen hat.
+// keine Operation mit leerer Antwort (204) hat.
 const mini = createContractValidator({
   paths: {
     '/items': {

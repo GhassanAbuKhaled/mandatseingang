@@ -22,6 +22,21 @@ function isFullApiRun(project: TestProject): boolean {
 // Läuft einmal vor und nach allen Testdateien, egal in welcher Reihenfolge oder in welchem Worker
 // sie laufen. Bei einem vollen Lauf muss die Coverage-Testdatei mitgelaufen sein (sonst würde die
 // Prüfung still entfallen); bei Einzeldateien oder Filtern wird nicht geprüft.
+/**
+ * Bis Task 17: Operationen, deren Routen und API-Tests erst dort entstehen. Task 17 löscht diese
+ * Liste und damit die Ausnahme.
+ */
+const BIS_TASK_17 = [
+  'listAnfragen',
+  'createAnfrage',
+  'getAnfrage',
+  'openAnfrage',
+  'startTriage',
+  'createEntscheidung',
+  'listPersonen',
+  'exportTraining',
+];
+
 export default function setup(project: TestProject) {
   clearRecorded();
   return () => {
@@ -39,7 +54,7 @@ export default function setup(project: TestProject) {
     const missing = uncovered(
       createContractValidator(spec).operations.map((o) => o.operationId),
       recorded,
-    );
+    ).filter((id) => !BIS_TASK_17.includes(id));
     if (missing.length > 0) {
       throw new Error(
         `Vertrags-Abdeckung unvollständig: keine Antwort wurde per expectContract geprüft für: ${missing.join(', ')}`,

@@ -55,9 +55,308 @@ export const spec = {
           }
         }
       }
+    },
+    "/anfragen": {
+      "get": {
+        "operationId": "listAnfragen",
+        "summary": "Anfragen auflisten",
+        "description": "Kanzlei: alle Anfragen mit Klassifikation. Mandant:in: nur die eigenen, ohne KI-Felder.\n",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Status"
+            }
+          },
+          {
+            "name": "rechtsgebiet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Rechtsgebiet"
+            }
+          },
+          {
+            "name": "dringlichkeit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Dringlichkeit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Die Anfragen, sortiert nach Dringlichkeit, dann Eingang (neueste zuerst).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnfrageListe"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAnfrage",
+        "summary": "Anfrage stellen",
+        "description": "Nur Mandant:innen. Die Triage startet getrennt über `startTriage`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnfrageNeu"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Die Anfrage wurde angelegt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnfrageDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          }
+        }
+      }
+    },
+    "/anfragen/{id}": {
+      "get": {
+        "operationId": "getAnfrage",
+        "summary": "Anfrage ansehen",
+        "description": "Kanzlei: mit Triage, Entscheidungen und Verlauf. Mandant:in (nur eigene Anfragen):\nohne `triage`, `entscheidungen`, `verlauf`, `geoeffnetVon`, `zugewiesenAn`.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnfrageId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Die Anfrage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnfrageDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/anfragen/{id}/oeffnen": {
+      "post": {
+        "operationId": "openAnfrage",
+        "summary": "Anfrage öffnen",
+        "description": "Nur Kanzlei. Idempotent: setzt den Status von `neu` auf `in_pruefung`, setzt `geoeffnetVon`\nund schreibt höchstens einen Verlaufseintrag (`geoeffnet`) pro Person. Eine bereits\nentschiedene Anfrage bleibt unverändert (200, kein Fehler).\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnfrageId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Die geöffnete Anfrage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnfrageDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/anfragen/{id}/triage": {
+      "post": {
+        "operationId": "startTriage",
+        "summary": "KI-Triage starten",
+        "description": "Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag. Das Ergebnis\nwird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler` geliefert,\nnicht als Fehlerstatus. Bereits entschiedene Anfragen: 409.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnfrageId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Das Triage-Ergebnis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Triage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/anfragen/{id}/entscheidungen": {
+      "post": {
+        "operationId": "createEntscheidung",
+        "summary": "Entscheidung erfassen",
+        "description": "Nur Kanzlei. Regeln je `aktion`:\n`annehmen` – `rechtsgebiet` und `dringlichkeit` optional (Standard: Vorschlag der KI);\n`korrigieren` – mindestens `rechtsgebiet` oder `dringlichkeit` und `begruendung` Pflicht;\n`ablehnen` – `begruendung` Pflicht;\n`weiterleiten` – `an` (Person der Kanzlei) und `begruendung` Pflicht.\nVerstöße: 400. Die Anfrage wird dabei angenommen, abgelehnt oder weitergeleitet\n(`korrigieren` nimmt sie mit den korrigierten Werten an). Bereits entschiedene Anfrage: 409.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnfrageId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntscheidungNeu"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Die Entscheidung wurde gespeichert.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnfrageDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/personen": {
+      "get": {
+        "operationId": "listPersonen",
+        "summary": "Personen der Kanzlei",
+        "description": "Nur Kanzlei. Auswahl für „Weiterleiten“ (Sachbearbeitung und Partner:innen).",
+        "responses": {
+          "200": {
+            "description": "Die Personen.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonenListe"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/training/export": {
+      "get": {
+        "operationId": "exportTraining",
+        "summary": "Trainingsdaten exportieren",
+        "description": "Nur Kanzlei. Eine JSON-Zeile je Entscheidung (Anfrage, KI-Vorschlag, Entscheidung,\nVorher/Nachher), pseudonymisiert.\n",
+        "responses": {
+          "200": {
+            "description": "JSON Lines.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
     }
   },
   "components": {
+    "parameters": {
+      "AnfrageId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
@@ -107,6 +406,16 @@ export const spec = {
       },
       "PayloadTooLarge": {
         "description": "Die Anfrage ist zu groß.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Der Zustand der Anfrage erlaubt das nicht (z. B. bereits entschieden).",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -168,6 +477,10 @@ export const spec = {
               "sachbearbeitung",
               "partner"
             ]
+          },
+          "unternehmen": {
+            "type": "string",
+            "description": "Firma der Mandant:in (Vorbelegung im Formular), falls hinterlegt."
           }
         }
       },
@@ -190,6 +503,599 @@ export const spec = {
           },
           "detail": {
             "type": "string"
+          }
+        }
+      },
+      "Rechtsgebiet": {
+        "type": "string",
+        "enum": [
+          "energierecht",
+          "vergaberecht",
+          "arbeitsrecht",
+          "gesellschaftsrecht",
+          "datenschutzrecht",
+          "sonstiges"
+        ]
+      },
+      "Dringlichkeit": {
+        "type": "string",
+        "enum": [
+          "hoch",
+          "mittel",
+          "niedrig"
+        ]
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "neu",
+          "in_pruefung",
+          "angenommen",
+          "abgelehnt",
+          "weitergeleitet"
+        ]
+      },
+      "Aktion": {
+        "type": "string",
+        "enum": [
+          "annehmen",
+          "korrigieren",
+          "ablehnen",
+          "weiterleiten"
+        ]
+      },
+      "Person": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rolle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Anzeigename, z. B. „Sven S.“."
+          },
+          "rolle": {
+            "type": "string",
+            "enum": [
+              "mandant",
+              "sachbearbeitung",
+              "partner"
+            ]
+          }
+        }
+      },
+      "PersonenListe": {
+        "type": "object",
+        "required": [
+          "eintraege"
+        ],
+        "properties": {
+          "eintraege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          }
+        }
+      },
+      "AnfrageNeu": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "betreff",
+          "text"
+        ],
+        "properties": {
+          "betreff": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 10000
+          },
+          "unternehmen": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "Frist": {
+        "type": "object",
+        "required": [
+          "beschreibung",
+          "kurz",
+          "zitat"
+        ],
+        "properties": {
+          "beschreibung": {
+            "type": "string"
+          },
+          "kurz": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Kurzform für die Tabelle, z. B. „Wartefrist“."
+          },
+          "datum": {
+            "type": "string",
+            "format": "date",
+            "description": "Fehlt, wenn das Datum von offenen Fragen abhängt."
+          },
+          "zitat": {
+            "type": "string",
+            "description": "Wörtliche Stelle aus dem Anfragetext."
+          },
+          "quelleId": {
+            "type": "string",
+            "description": "`passageId` der Quelle, auf die sich die Frist stützt."
+          }
+        }
+      },
+      "Treffer": {
+        "type": "object",
+        "required": [
+          "passageId",
+          "titel",
+          "art",
+          "dokument",
+          "auszug",
+          "rang",
+          "methode",
+          "gefundeneBegriffe",
+          "raenge"
+        ],
+        "properties": {
+          "passageId": {
+            "type": "string"
+          },
+          "titel": {
+            "type": "string"
+          },
+          "art": {
+            "type": "string",
+            "description": "Art der Quelle, z. B. Gesetz, Leitfaden, Musterfall."
+          },
+          "dokument": {
+            "type": "string"
+          },
+          "abschnitt": {
+            "type": "string"
+          },
+          "auszug": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "quelleUrl": {
+            "type": "string"
+          },
+          "rang": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "methode": {
+            "type": "string",
+            "enum": [
+              "bm25",
+              "vektor",
+              "hybrid"
+            ]
+          },
+          "gefundeneBegriffe": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "„Warum gefunden“ – die Suchbegriffe, die getroffen haben."
+          },
+          "raenge": {
+            "type": "object",
+            "description": "Rang je Suchmethode („Stichwort Rang 1 · Vektor Rang 1“).",
+            "properties": {
+              "bm25": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "vektor": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
+      "Triage": {
+        "type": "object",
+        "required": [
+          "id",
+          "gueltig",
+          "fehler",
+          "fristen",
+          "offeneFragen",
+          "quellen",
+          "treffer",
+          "pruefungen",
+          "modell",
+          "herkunft",
+          "versuche",
+          "erstelltAm"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gueltig": {
+            "type": "boolean"
+          },
+          "fehler": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rechtsgebiet": {
+            "$ref": "#/components/schemas/Rechtsgebiet"
+          },
+          "dringlichkeit": {
+            "$ref": "#/components/schemas/Dringlichkeit"
+          },
+          "dringlichkeitGrund": {
+            "type": "string"
+          },
+          "zusammenfassung": {
+            "type": "string"
+          },
+          "fristen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Frist"
+            }
+          },
+          "offeneFragen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quellen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`passageId`s der im Vorschlag verwendeten Quellen (Teilmenge von `treffer`)."
+          },
+          "treffer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Treffer"
+            },
+            "description": "Alle gefundenen Quellen; die Reihenfolge ergibt Q1 … Qn."
+          },
+          "pruefungen": {
+            "type": "object",
+            "required": [
+              "formatGueltig",
+              "zitate",
+              "quellen"
+            ],
+            "properties": {
+              "formatGueltig": {
+                "type": "boolean"
+              },
+              "zitate": {
+                "type": "object",
+                "required": [
+                  "woertlich",
+                  "gesamt"
+                ],
+                "properties": {
+                  "woertlich": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "gesamt": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "quellen": {
+                "type": "object",
+                "required": [
+                  "ausSuche",
+                  "gesamt"
+                ],
+                "properties": {
+                  "ausSuche": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "gesamt": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "modell": {
+            "type": "string"
+          },
+          "herkunft": {
+            "type": "string",
+            "enum": [
+              "live",
+              "aufgezeichnet",
+              "regelbasiert"
+            ]
+          },
+          "aufgezeichnetAm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versuche": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "erstelltAm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Entscheidung": {
+        "type": "object",
+        "required": [
+          "id",
+          "aktion",
+          "entschiedenVon",
+          "vorher",
+          "erstelltAm"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "aktion": {
+            "$ref": "#/components/schemas/Aktion"
+          },
+          "rechtsgebiet": {
+            "$ref": "#/components/schemas/Rechtsgebiet"
+          },
+          "dringlichkeit": {
+            "$ref": "#/components/schemas/Dringlichkeit"
+          },
+          "begruendung": {
+            "type": "string"
+          },
+          "an": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "entschiedenVon": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "vorher": {
+            "type": "object",
+            "description": "Werte vor der Entscheidung (KI-Vorschlag bzw. frühere Werte).",
+            "properties": {
+              "rechtsgebiet": {
+                "$ref": "#/components/schemas/Rechtsgebiet"
+              },
+              "dringlichkeit": {
+                "$ref": "#/components/schemas/Dringlichkeit"
+              }
+            }
+          },
+          "erstelltAm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EntscheidungNeu": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "aktion"
+        ],
+        "description": "Bedingte Pflichtfelder je `aktion` stehen in der Beschreibung der Operation `createEntscheidung`.",
+        "properties": {
+          "aktion": {
+            "$ref": "#/components/schemas/Aktion"
+          },
+          "rechtsgebiet": {
+            "$ref": "#/components/schemas/Rechtsgebiet"
+          },
+          "dringlichkeit": {
+            "$ref": "#/components/schemas/Dringlichkeit"
+          },
+          "begruendung": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "an": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "VerlaufEintrag": {
+        "type": "object",
+        "required": [
+          "zeit",
+          "art",
+          "text"
+        ],
+        "properties": {
+          "zeit": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "art": {
+            "type": "string",
+            "enum": [
+              "eingegangen",
+              "triage",
+              "geoeffnet",
+              "entschieden"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          }
+        }
+      },
+      "AnfrageKurz": {
+        "type": "object",
+        "description": "Zeile der Eingangsliste. Die optionalen Kanzlei-Felder (`mandant`, `rechtsgebiet`,\n`dringlichkeit`, `kiStatus`, `fristen`, `geoeffnetVon`, `zugewiesenAn`) fehlen in der\nAnsicht der Mandant:in.\n",
+        "required": [
+          "id",
+          "nummer",
+          "betreff",
+          "status",
+          "erstelltAm"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nummer": {
+            "type": "string",
+            "pattern": "^A-\\d{4}-\\d{4}$"
+          },
+          "betreff": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "erstelltAm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unternehmen": {
+            "type": "string"
+          },
+          "mandant": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "rechtsgebiet": {
+            "$ref": "#/components/schemas/Rechtsgebiet"
+          },
+          "dringlichkeit": {
+            "$ref": "#/components/schemas/Dringlichkeit"
+          },
+          "kiStatus": {
+            "type": "string",
+            "enum": [
+              "gueltig",
+              "ungueltig",
+              "fehlt"
+            ],
+            "description": "Zustand des KI-Vorschlags („fehlt“ = noch keine Triage)."
+          },
+          "fristen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Frist"
+            }
+          },
+          "geoeffnetVon": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "zugewiesenAn": {
+            "$ref": "#/components/schemas/Person"
+          }
+        }
+      },
+      "AnfrageListe": {
+        "type": "object",
+        "required": [
+          "eintraege"
+        ],
+        "properties": {
+          "eintraege": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnfrageKurz"
+            }
+          }
+        }
+      },
+      "AnfrageDetail": {
+        "type": "object",
+        "description": "`triage`, `entscheidungen`, `verlauf`, `geoeffnetVon` und `zugewiesenAn` nur in der Kanzlei-Ansicht.\n",
+        "required": [
+          "id",
+          "nummer",
+          "betreff",
+          "text",
+          "status",
+          "erstelltAm",
+          "mandant"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nummer": {
+            "type": "string",
+            "pattern": "^A-\\d{4}-\\d{4}$"
+          },
+          "betreff": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "unternehmen": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "erstelltAm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mandant": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "geoeffnetVon": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "zugewiesenAn": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "triage": {
+            "$ref": "#/components/schemas/Triage"
+          },
+          "entscheidungen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entscheidung"
+            }
+          },
+          "verlauf": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerlaufEintrag"
+            }
           }
         }
       }
