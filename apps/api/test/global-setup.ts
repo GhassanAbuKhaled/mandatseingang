@@ -3,24 +3,20 @@ import { join } from 'node:path';
 import { createContractValidator, spec } from '@plattform/contract';
 import type { TestProject } from 'vitest/node';
 import { clearRecorded, ENFORCE, readRecorded, uncovered } from './coverage.ts';
+import { isFullRun } from './full-run.ts';
 
-/**
- * Voller Lauf der Apps-Tests: Es sind genauso viele Testdateien gelaufen, wie es unter apps/ gibt.
- * (Vitest gibt die Dateifilter der Kommandozeile an Global-Setups nicht weiter.) Bei einem Lauf mit
- * Dateifilter oder Namensmuster gilt das nicht.
- */
-function isFullRun(project: TestProject): boolean {
+/** Sind in diesem Lauf alle API-Testdateien gelaufen? (Web-Tests zählen nicht mit.) */
+function isFullApiRun(project: TestProject): boolean {
   const { testNamePattern, changed, shard } = project.vitest.config;
-  if (testNamePattern || changed || shard) return false;
-  const root = join(import.meta.dirname, '../../..');
-  const all = globSync('apps/*/**/*.test.{ts,tsx}', {
-    cwd: root,
+  const apiDir = join(import.meta.dirname, '..');
+  const onDisk = globSync('**/*.test.{ts,tsx}', {
+    cwd: apiDir,
     exclude: (name) => name === 'node_modules',
-  }).filter((f) => !f.endsWith('.int.test.ts'));
-  const ran = project.vitest.state
-    .getFiles()
-    .filter((f) => f.filepath.startsWith(join(root, 'apps') + '/'));
-  return all.length > 0 && ran.length >= all.length;
+  })
+    .filter((f) => !f.endsWith('.int.test.ts'))
+    .map((f) => join(apiDir, f));
+  const ran = project.vitest.state.getFiles().map((f) => f.filepath);
+  return isFullRun({ filtered: Boolean(testNamePattern || changed || shard), onDisk, ran });
 }
 
 // Läuft einmal vor und nach allen Testdateien, egal in welcher Reihenfolge oder in welchem Worker
@@ -32,7 +28,7 @@ export default function setup(project: TestProject) {
     const recorded = readRecorded();
     clearRecorded();
     if (!recorded.includes(ENFORCE)) {
-      if (isFullRun(project)) {
+      if (isFullApiRun(project)) {
         throw new Error(
           'Vertrags-Abdeckung nicht geprüft: apps/api/test/contract-coverage.test.ts ist in einem vollen Lauf nicht mitgelaufen. ' +
             'Ohne diese Datei bleibt unbemerkt, wenn eine Operation des Vertrags keinen Test hat.',

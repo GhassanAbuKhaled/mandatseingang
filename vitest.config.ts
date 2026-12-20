@@ -9,8 +9,8 @@ export default defineConfig({
       { test: { name: 'packages', include: ['packages/*/**/*.test.ts'], exclude } },
       {
         test: {
-          name: 'apps',
-          include: ['apps/*/**/*.test.{ts,tsx}'],
+          name: 'api',
+          include: ['apps/api/**/*.test.ts'],
           exclude,
           // Prüft nach dem Lauf, dass jede Vertrags-Operation per expectContract getestet wurde.
           globalSetup: ['apps/api/test/global-setup.ts'],
