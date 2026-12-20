@@ -10,6 +10,7 @@
     "packages/*"
   ],
   "scripts": {
+    "contract:generate": "node packages/contract/scripts/generate.mjs",
     "check": "npm run lint && npm run typecheck && npm run test",
     "lint": "eslint .",
     "typecheck": "tsc -b",

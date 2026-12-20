@@ -4,3 +4,5 @@ package-lock.json
 .superpowers
 playwright-report
 test-results
+packages/contract/src/schema.d.ts
+packages/contract/src/spec.generated.ts
