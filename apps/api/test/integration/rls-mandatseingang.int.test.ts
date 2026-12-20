@@ -241,6 +241,17 @@ describe('anfragen', () => {
     expect(error?.code).toBe('23514');
   });
 
+  it('Mara legt keine Anfrage nur aus Leerzeichen an (Betreff, Text), auch nicht über PostgREST', async () => {
+    for (const werte of [
+      { betreff: '     ', text: TEXT },
+      { betreff: 'Gültiger Betreff', text: ' '.repeat(30) },
+      { betreff: 'Gültiger Betreff', text: `kurz${' '.repeat(30)}` },
+    ]) {
+      const { error } = await als.mara.from('anfragen').insert(werte);
+      expect(error?.code).toBe('23514');
+    }
+  });
+
   it('Mara sieht nur eigene Anfragen, die Kanzlei alle, sonst niemand etwas', async () => {
     const fremd = await anfrageFuer(erika.id);
     const eigene = await anfrageFuer(mara.id);
