@@ -16,6 +16,15 @@ export default defineConfig({
           globalSetup: ['apps/api/test/global-setup.ts'],
         },
       },
+      {
+        test: {
+          name: 'web',
+          include: ['apps/web/**/*.test.{ts,tsx}'],
+          exclude,
+          environment: 'jsdom',
+          setupFiles: ['apps/web/test/setup.ts'],
+        },
+      },
       { test: { name: 'root', include: ['test/**/*.test.ts'], exclude } },
     ],
   },

@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+
+/*
+ * Theme „Ruhiges Hauptbuch“ (siehe Design-Referenz DESIGN.md): ruhig, eine Markenfarbe.
+ * Produkte aus dieser Vorlage übernehmen die Tokens unverändert. Komponenten nutzen nur diese
+ * Tokens, keine Hex-Werte.
+ */
+@theme {
+  /* Flächen und Text */
+  --color-paper: #f5f4ef;
+  --color-surface: #ffffff;
+  --color-surface-soft: #fafaf7;
+  --color-ink: #15201b;
+  --color-ink-2: #22302a;
+  --color-muted: #5b6660;
+  --color-muted-2: #3f4a44;
+  --color-border: #e3e2db;
+  --color-border-soft: #ecebe5;
+  /* Segment-Hintergrund (Rollenwechsel) und neutrale Chips */
+  --color-surface-muted: #f0efe9;
+  /* Rahmen von Eingabefeldern und gestrichelten Hinweisboxen */
+  --color-border-strong: #c9c8bf;
+
+  /* Marke */
+  --color-brand: #1d4b40;
+  --color-brand-tint: #e4eeea;
+  --color-brand-tint-border: #cfe0d9;
+  --color-brand-border: #a9c7bc; /* Knopf im Demo-Hinweis */
+  --color-signal: #e8a35c; /* nur Dekoration */
+  --color-code: #eef3f1; /* Hintergrund von Inline-Code */
+  --color-online: #2e8b57; /* Punkt „angemeldet“ */
+
+  /* Hero auf Markenfarbe */
+  --color-hero-text: #d7e8e1;
+  --color-hero-chip: #cfe5dc;
+  --color-hero-chip-border: #4e7d70;
+  --color-hero-button-border: #6e9a8d;
+
+  /* Terminal */
+  --color-terminal: #0f1a16;
+  --color-terminal-text: #c9d6d0;
+  --color-terminal-ok: #8fd3b0;
+  --color-terminal-dim: #93a39c;
+  --color-terminal-dot: #3a4a43;
+
+  /* Hinweis „Prüft immer ein Mensch“ */
+  --color-hinweis-bg: #fff8f2;
+  --color-hinweis-border: #f1d9c4;
+  --color-hinweis-titel: #8a4a12;
+  --color-hinweis-text: #4a3a2c;
+
+  /* Chips: Text / Hintergrund */
+  --color-dringlichkeit-hoch: #a4510b;
+  --color-dringlichkeit-hoch-bg: #fbebdd;
+  --color-dringlichkeit-mittel: #7a5a00;
+  --color-dringlichkeit-mittel-bg: #f6efd3;
+  --color-dringlichkeit-niedrig: #4a5560;
+  --color-dringlichkeit-niedrig-bg: #eceef0;
+  --color-status-neu: #1d4b40;
+  --color-status-neu-bg: #e4eeea;
+  --color-status-in-pruefung: #2f4a8a;
+  --color-status-in-pruefung-bg: #e7ecf7;
+  --color-status-angenommen: #1f6b3a;
+  --color-status-angenommen-bg: #e3f0e6;
+  --color-status-weitergeleitet: #5b3a86;
+  --color-status-weitergeleitet-bg: #f0eaf6;
+  --color-rechtsgebiet: #2e3833;
+  --color-rechtsgebiet-bg: #f0efe9;
+  --color-danger: #9a3412;
+  --color-danger-border: #e2b9a8;
+  --color-ki: #1f5a4c;
+  --color-ki-bg: #f4f8f6;
+
+  /* Hervorgehobenes Zitat im Anfragetext */
+  --color-zitat-bg: #fbebdd;
+  --color-zitat-linie: #e8a35c;
+
+  /* Schrift */
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --font-weight-heading: 650;
+
+  /* Radien: Karten, innere Kacheln, Bedienelemente; Hero etwas runder */
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-control: 10px;
+  --radius-hero: 20px;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sichtbarer Fokus: 2px in der Markenfarbe (auf dunklem Grund überschreiben die Komponenten die Farbe). */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: var(--color-brand);
+  }
+  a:hover {
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

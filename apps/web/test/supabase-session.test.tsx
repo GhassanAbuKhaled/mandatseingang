@@ -1,0 +1,168 @@
+import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AuthUser } from '@plattform/auth';
+import { createApp, createMemoryStore } from 'api';
+import { describe, expect, it, vi } from 'vitest';
+import { createSupabaseSession, type AuthClient } from '../src/lib/supabase-session.ts';
+import { partner, renderApp } from './helpers.tsx';
+
+const PASSWORT = 'richtiges-passwort';
+
+/** Die echte Hono-App mit einem Anmelde-Anbieter, der feste Tokens kennt. */
+function apiMit(tokens: Record<string, AuthUser | null>) {
+  const app = createApp({
+    auth: { authenticate: async (token) => tokens[token] ?? null },
+    stores: createMemoryStore().forUser,
+  });
+  return (req: Request) => Promise.resolve(app.fetch(req));
+}
+
+type Sitzung = { access_token: string } | null;
+
+function fakeAuth(options: { sitzung?: Sitzung; tokenFuer?: Record<string, string> } = {}) {
+  const tokenFuer = options.tokenFuer ?? { 'partner@demo.local': 'tok-partner' };
+  const auth = {
+    getSession: vi.fn(async () => ({ data: { session: options.sitzung ?? null }, error: null })),
+    onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    signInWithPassword: vi.fn(async ({ email, password }: { email: string; password: string }) => {
+      const token = tokenFuer[email];
+      if (password === 'netzwerk') {
+        return {
+          data: { session: null, user: null },
+          error: new AuthRetryableFetchError('Failed to fetch', 0),
+        };
+      }
+      if (!token || password !== PASSWORT) {
+        return {
+          data: { session: null, user: null },
+          error: new AuthApiError('Invalid login credentials', 400, 'invalid_credentials'),
+        };
+      }
+      return { data: { session: { access_token: token }, user: {} }, error: null };
+    }),
+    signOut: vi.fn(async () => ({ error: null })),
+  };
+  return auth as typeof auth & AuthClient;
+}
+
+const bereit = async (store: ReturnType<typeof createSupabaseSession>) =>
+  vi.waitFor(() => expect(store.getSnapshot().status).toBe('bereit'));
+
+describe('Supabase-Sitzung', () => {
+  it('startet ohne gespeicherte Sitzung abgemeldet', async () => {
+    const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
+    expect(store.getSnapshot()).toMatchObject({ mode: 'supabase', status: 'laden', me: null });
+    await bereit(store);
+    expect(store.getSnapshot().me).toBeNull();
+  });
+
+  it('stellt eine gespeicherte Sitzung über /api/me wieder her', async () => {
+    const store = createSupabaseSession({
+      auth: fakeAuth({ sitzung: { access_token: 'tok-partner' } }),
+      fetch: apiMit({ 'tok-partner': partner }),
+    });
+    await bereit(store);
+    expect(store.getSnapshot()).toMatchObject({ token: 'tok-partner', me: { rolle: 'partner' } });
+  });
+
+  it('meldet sich mit E-Mail und Passwort an', async () => {
+    const store = createSupabaseSession({
+      auth: fakeAuth(),
+      fetch: apiMit({ 'tok-partner': partner }),
+    });
+    await bereit(store);
+    await store.getSnapshot().signIn!('partner@demo.local', PASSWORT);
+    expect(store.getSnapshot().me).toMatchObject({ email: 'partner@demo.local', rolle: 'partner' });
+  });
+
+  it('meldet ein falsches Passwort auf Deutsch', async () => {
+    const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
+    await bereit(store);
+    await expect(store.getSnapshot().signIn!('partner@demo.local', 'falsch')).rejects.toThrow(
+      'E-Mail-Adresse oder Passwort ist falsch.',
+    );
+    expect(store.getSnapshot().me).toBeNull();
+  });
+
+  it('meldet ein nicht erreichbares Supabase auf Deutsch', async () => {
+    const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
+    await bereit(store);
+    await expect(store.getSnapshot().signIn!('partner@demo.local', 'netzwerk')).rejects.toThrow(
+      /Supabase ist nicht erreichbar/,
+    );
+  });
+
+  it('meldet ein Konto ohne gültige Rolle ab', async () => {
+    const auth = fakeAuth();
+    const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': null }) });
+    await bereit(store);
+    await expect(store.getSnapshot().signIn!('partner@demo.local', PASSWORT)).rejects.toThrow(
+      'Ihr Konto hat keine gültige Rolle. Melden Sie sich mit einem der Demo-Konten an.',
+    );
+    expect(auth.signOut).toHaveBeenCalled();
+    expect(store.getSnapshot()).toMatchObject({ me: null, token: null });
+  });
+
+  it('meldet eine nicht erreichbare API auf Deutsch', async () => {
+    const store = createSupabaseSession({
+      auth: fakeAuth(),
+      fetch: () => Promise.reject(new TypeError('Failed to fetch')),
+    });
+    await bereit(store);
+    await expect(store.getSnapshot().signIn!('partner@demo.local', PASSWORT)).rejects.toThrow(
+      /Die API ist nicht erreichbar/,
+    );
+  });
+
+  it('signOut leert me und meldet bei Supabase ab', async () => {
+    const auth = fakeAuth({ sitzung: { access_token: 'tok-partner' } });
+    const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': partner }) });
+    await bereit(store);
+    store.getSnapshot().signOut();
+    expect(store.getSnapshot()).toMatchObject({ me: null, token: null });
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it('nennt fehlende Supabase-Einstellungen', async () => {
+    const store = createSupabaseSession({ url: '', key: '', fetch: apiMit({}) });
+    await bereit(store);
+    expect(store.getSnapshot().fehler).toMatch(/VITE_SUPABASE_URL/);
+    await expect(store.getSnapshot().signIn!('a@b.de', 'x')).rejects.toThrow(/npm run setup/);
+  });
+});
+
+describe('Anmelden-Seite (Supabase-Modus)', () => {
+  it('zeigt das Formular, meldet Fehler und öffnet nach der Anmeldung die Startseite', async () => {
+    const user = userEvent.setup();
+    const store = createSupabaseSession({
+      auth: fakeAuth(),
+      fetch: apiMit({ 'tok-partner': partner }),
+    });
+    renderApp('/', store);
+    await screen.findByRole('heading', { name: 'Anmelden', level: 1 });
+
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(screen.getByText('Bitte geben Sie Ihre E-Mail-Adresse ein.')).toBeInTheDocument();
+    expect(screen.getByText('Bitte geben Sie Ihr Passwort ein.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('E-Mail-Adresse'), 'partner@demo.local');
+    await user.type(screen.getByLabelText('Passwort'), 'falsch');
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'E-Mail-Adresse oder Passwort ist falsch.',
+    );
+
+    await user.clear(screen.getByLabelText('Passwort'));
+    await user.type(screen.getByLabelText('Passwort'), PASSWORT);
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Ihr Prototyp läuft.', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('partner@demo.local')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Abmelden' }));
+    expect(await screen.findByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
+  });
+});
