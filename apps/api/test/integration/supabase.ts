@@ -36,7 +36,7 @@ export function supabaseEnv() {
   if (!url || !publishableKey || !secretKey) {
     throw new Error(
       'Die Integrationstests brauchen SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY und SUPABASE_SECRET_KEY ' +
-        'in `.env.local`. Starten Sie Supabase mit `supabase start` und übernehmen Sie die Werte ' +
+        'in `.env.local` und `.env.admin.local` (beide schreibt `npm run setup`). Starten Sie Supabase mit `supabase start` und übernehmen Sie die Werte ' +
         'aus `supabase status -o env` (API_URL, PUBLISHABLE_KEY, SECRET_KEY).',
     );
   }
@@ -74,7 +74,7 @@ export async function signIn(email: string): Promise<string> {
   if (error || !data.session) {
     throw new Error(
       `Anmeldung als ${email} fehlgeschlagen (${error?.message ?? 'keine Sitzung'}). ` +
-        'Legen Sie die Demo-Benutzer an: `node --env-file=.env.local scripts/seed-users.mjs`.',
+        'Legen Sie die Demo-Benutzer an: `node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs`.',
     );
   }
   return data.session.access_token;

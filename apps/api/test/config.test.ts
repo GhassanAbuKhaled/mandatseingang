@@ -74,7 +74,15 @@ describe('loadConfig', () => {
 
   it('lehnt einen unbekannten Anbieter und einen ungültigen Port ab', () => {
     expect(() => loadConfig({ ...basis, AI_PROVIDER: 'gpt' })).toThrow(/AI_PROVIDER/);
-    expect(() => loadConfig({ ...basis, PORT: 'abc' })).toThrow(/PORT/);
-    expect(() => loadConfig({ ...basis, SUPABASE_URL: 'kein-url' })).toThrow(/SUPABASE_URL/);
+    expect(() => loadConfig({ ...basis, PORT: 'abc' })).toThrow(/^Ungültige Werte: PORT\./);
+    expect(() => loadConfig({ ...basis, SUPABASE_URL: 'kein-url' })).toThrow(
+      /^Ungültige Werte: SUPABASE_URL\./,
+    );
+  });
+
+  it('trennt fehlende und ungültige Werte in einer Meldung', () => {
+    expect(() => loadConfig({ SUPABASE_URL: 'kein-url', PORT: '0' })).toThrow(
+      /^Fehlende Umgebungsvariablen: SUPABASE_PUBLISHABLE_KEY\. Ungültige Werte: PORT, SUPABASE_URL\./,
+    );
   });
 });

@@ -1,5 +1,5 @@
 // Legt die drei Demo-Benutzer im lokalen Supabase an oder bringt sie auf den Sollstand.
-// Mehrfach ausführbar. Aufruf: node --env-file=.env.local scripts/seed-users.mjs
+// Mehrfach ausführbar. Aufruf: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs
 import { createClient } from '@supabase/supabase-js';
 import { DEMO_USERS } from '../apps/api/src/auth/demo-users.ts';
 
@@ -10,7 +10,7 @@ const url = process.env.SUPABASE_URL;
 const secretKey = process.env.SUPABASE_SECRET_KEY;
 if (!url || !secretKey) {
   console.error(
-    'SUPABASE_URL und SUPABASE_SECRET_KEY fehlen. Aufruf: node --env-file=.env.local scripts/seed-users.mjs',
+    'SUPABASE_URL und SUPABASE_SECRET_KEY fehlen. Aufruf: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs',
   );
   process.exit(1);
 }

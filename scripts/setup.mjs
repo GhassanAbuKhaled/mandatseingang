@@ -2,7 +2,7 @@
 // Mehrfach ausführbar. Zeigt bei einem Fehler, was zu tun ist.
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { buildEnvLocal, parseStatusEnv } from './lib/env.mjs';
+import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from './lib/env.mjs';
 
 const ok = (text) => console.log(`✓ ${text}`);
 
@@ -67,9 +67,12 @@ runOrFail(
 );
 ok('Supabase lokal gestartet');
 
-// 3. Zugangsdaten für das lokale Supabase in .env.local (nicht eingecheckt).
+// 3. Zugangsdaten für das lokale Supabase in .env.local (API, Web) und .env.admin.local (geheimer Schlüssel nur für
+// Seed und Tests); beide nicht eingecheckt.
 const status = runOrFail('`supabase status`', 'supabase', ['status', '-o', 'env'], undefined);
-writeFileSync('.env.local', buildEnvLocal(parseStatusEnv(status.stdout)));
+const statusValues = parseStatusEnv(status.stdout);
+writeFileSync('.env.local', buildEnvLocal(statusValues));
+writeFileSync('.env.admin.local', buildEnvAdmin(statusValues), { mode: 0o600 });
 
 // 4. Datenbank neu aufbauen und Demo-Benutzer anlegen.
 runOrFail(
@@ -81,11 +84,12 @@ runOrFail(
 runOrFail(
   'Das Anlegen der Demo-Benutzer',
   process.execPath,
-  ['--env-file=.env.local', 'scripts/seed-users.mjs'],
+  ['--env-file=.env.local', '--env-file=.env.admin.local', 'scripts/seed-users.mjs'],
   undefined,
 );
 ok('Migrationen und Testdaten eingespielt');
 ok('.env.local geschrieben');
+ok('.env.admin.local geschrieben (geheimer Schlüssel, nur für Seed und Tests)');
 
 console.log(`
 Demo-Logins: mandant · sachbearbeitung · partner

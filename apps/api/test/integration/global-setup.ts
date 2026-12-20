@@ -64,6 +64,6 @@ async function assertReachable(url: string, publishableKey: string) {
   }
   throw new Error(
     `Supabase ist unter ${url} nicht erreichbar. Starten Sie es mit \`supabase start\`, ` +
-      'dann `supabase db reset` und `node --env-file=.env.local scripts/seed-users.mjs`.',
+      'dann `supabase db reset` und `node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs`.',
   );
 }

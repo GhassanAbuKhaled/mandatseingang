@@ -55,8 +55,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     const ungueltig: string[] = [];
     for (const issue of result.error.issues) {
       const name = String(issue.path[0]);
-      const unset =
-        issue.code === 'custom' || (issue.code === 'invalid_type' && issue.input === undefined);
+      // Zod 4 liefert `input` nicht mit: Ob ein Wert fehlt, entscheidet die Umgebung selbst.
+      const raw = env[name];
+      const unset = raw === undefined || raw.trim() === '';
       const list = unset ? fehlend : ungueltig;
       if (!list.includes(name)) list.push(name);
     }

@@ -18,7 +18,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "format": "prettier --write .",
     "setup": "node scripts/setup.mjs",
-    "dev": "concurrently -k -n api -c blue \"tsx watch --env-file=.env.local apps/api/src/server.ts\""
+    "dev": "node --env-file=.env.local scripts/check-supabase.mjs && concurrently -k -n api -c blue \"tsx watch --env-file=.env.local apps/api/src/server.ts\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

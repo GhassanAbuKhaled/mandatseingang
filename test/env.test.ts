@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEnvLocal, parseStatusEnv } from '../scripts/lib/env.mjs';
+import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from '../scripts/lib/env.mjs';
 
 // Format wie `supabase status -o env`: Werte in doppelten Anführungszeichen (Schlüssel sind Dummys).
 const STATUS = `ANON_KEY="eyJdummy.anon.key"
@@ -30,10 +30,9 @@ describe('parseStatusEnv', () => {
 describe('buildEnvLocal', () => {
   const text = buildEnvLocal(parseStatusEnv(STATUS));
 
-  it('enthält alle sechs Variablen mit den Werten aus dem Status', () => {
+  it('enthält die fünf Variablen für API und Web mit den Werten aus dem Status', () => {
     expect(text).toContain('SUPABASE_URL=http://127.0.0.1:55421\n');
     expect(text).toContain('SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy\n');
-    expect(text).toContain('SUPABASE_SECRET_KEY=sb_secret_dummy\n');
     expect(text).toContain('VITE_SUPABASE_URL=http://127.0.0.1:55421\n');
     expect(text).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_dummy\n');
     expect(text).toContain('AI_PROVIDER=mock\n');
@@ -43,9 +42,26 @@ describe('buildEnvLocal', () => {
     expect(text.startsWith('# Lokal, nicht einchecken')).toBe(true);
     expect(text).not.toContain('super-secret');
     expect(text).not.toContain('VITE_SUPABASE_SECRET');
+    // Der geheime Schlüssel gehört nicht in die Datei, die der API-Prozess lädt.
+    expect(text).not.toContain('SUPABASE_SECRET_KEY');
+    expect(text).not.toContain('sb_secret_dummy');
   });
 
   it('nennt fehlende Status-Werte', () => {
-    expect(() => buildEnvLocal({ API_URL: 'x' })).toThrow(/PUBLISHABLE_KEY, SECRET_KEY/);
+    expect(() => buildEnvLocal({ API_URL: 'x' })).toThrow(/PUBLISHABLE_KEY/);
+  });
+});
+
+describe('buildEnvAdmin', () => {
+  it('enthält nur den geheimen Schlüssel, mit deutschem Hinweis', () => {
+    const text = buildEnvAdmin(parseStatusEnv(STATUS));
+    expect(text.startsWith('# Lokal, nicht einchecken')).toBe(true);
+    expect(text).toContain('SUPABASE_SECRET_KEY=sb_secret_dummy\n');
+    expect(text).not.toContain('SUPABASE_URL');
+    expect(text).not.toContain('PUBLISHABLE');
+  });
+
+  it('nennt einen fehlenden geheimen Schlüssel', () => {
+    expect(() => buildEnvAdmin({ API_URL: 'x' })).toThrow(/SECRET_KEY/);
   });
 });

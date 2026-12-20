@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
-// Integrationstests gegen das lokale Supabase. Zugangsdaten kommen aus `.env.local`; schon gesetzte
+// Integrationstests gegen das lokale Supabase. Zugangsdaten kommen aus `.env.local` und `.env.admin.local` (geheimer Schlüssel); schon gesetzte
 // Umgebungsvariablen (z. B. in CI) haben Vorrang. Fehlt etwas, meldet global-setup.ts, was zu tun ist.
-if (existsSync('.env.local')) process.loadEnvFile('.env.local');
+for (const file of ['.env.local', '.env.admin.local']) {
+  if (existsSync(file)) process.loadEnvFile(file);
+}
 
 export default defineConfig({
   test: {
