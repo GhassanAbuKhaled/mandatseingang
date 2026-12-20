@@ -1,3 +1,4 @@
+import { MockProvider, RecordedProvider } from '@plattform/ai';
 import type { AuthUser } from '@plattform/auth';
 import {
   createApp,
@@ -43,7 +44,9 @@ export function createDemoBackend(storage: Storage | undefined = browserStorage(
   const memory = createMemoryStore({
     persistence: storage ? storagePersistence(storage) : undefined,
   });
-  const app = createApp({ auth: createDemoAuth(DEMO_USERS), stores: memory.forUser });
+  // Wie `createAiProvider` für `recorded`, nur ohne Node-Konfiguration: Aufzeichnungen kommen im Produkt dazu.
+  const ai = new RecordedProvider({}, new MockProvider(() => ({})));
+  const app = createApp({ auth: createDemoAuth(DEMO_USERS), stores: memory.forUser, ai });
   return {
     fetch: async (req) => app.fetch(req),
     reset: () => memory.reset(),

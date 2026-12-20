@@ -1,6 +1,7 @@
 // Lokaler Server: der einzige Einstieg mit Node-APIs. Start über `npm run dev`
 // (tsx watch --env-file=.env.local).
 import { serve } from '@hono/node-server';
+import { createAiProvider } from './ai.ts';
 import { createApp } from './app.ts';
 import { createSupabaseAuth } from './auth/supabase.ts';
 import { loadConfig } from './config.ts';
@@ -25,6 +26,7 @@ function start() {
     const app = createApp({
       auth: createSupabaseAuth(options),
       stores: createSupabaseStores(options),
+      ai: createAiProvider(config),
       corsOrigin: config.corsOrigin,
     });
     // Nur lokal erreichbar: Die Demo-Anmeldung darf nicht im LAN offenstehen.

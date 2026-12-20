@@ -1,3 +1,4 @@
+import { MockProvider } from '@plattform/ai';
 import { describe, expect, it } from 'vitest';
 import { createDemoAuth, DEMO_USERS } from '../src/index.ts';
 import type { AuthUser } from '@plattform/auth';
@@ -41,7 +42,7 @@ describe('Anmeldung', () => {
   });
 
   it('/api/health nennt die KI', async () => {
-    const { app } = makeApp({ ai: { name: 'mock' } });
+    const { app } = makeApp({ ai: new MockProvider(() => ({})) });
     const res = await app.request('/api/health');
     expect(await expectContract(res, 'health')).toEqual({ status: 'ok', ki: 'mock' });
   });

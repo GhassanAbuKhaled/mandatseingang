@@ -1,0 +1,12 @@
+// Browser-sicherer Einstieg (der Demo-Modus bündelt ihn): Typen, Mock, Aufzeichnung, geprüfte
+// Generierung. Keine Node-Importe, kein Anthropic-SDK. Die Netzwerk-Anbieter stehen in `./server.ts`.
+export { generateChecked, type CheckedRequest, type CheckedResult } from './checked.ts';
+export { requestKey } from './hash.ts';
+export { MockProvider } from './providers/mock.ts';
+export { RecordedProvider, recordingWrapper, type Recordings } from './providers/recorded.ts';
+export {
+  ProviderError,
+  type AiProvider,
+  type ProviderAnswer,
+  type StructuredRequest,
+} from './providers/types.ts';

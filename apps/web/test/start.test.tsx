@@ -27,8 +27,8 @@ describe('Startseite (Demo-Modus)', () => {
     expect(await within(baustein('Login')).findByText('läuft')).toBeInTheDocument();
     expect(within(baustein('Rollen und Rechte')).getByText('3 Rollen')).toBeInTheDocument();
     expect(within(baustein('Datenvertrag')).getByText('Typen aktuell')).toBeInTheDocument();
-    // Ohne KI-Anbieter meldet /api/health `ki: keine`.
-    expect(await within(baustein('KI-Schicht')).findByText('nicht aktiv')).toBeInTheDocument();
+    // Das Demo-Backend nutzt den Anbieter `recorded` (leere Aufzeichnungen, Mock als Fallback).
+    expect(await within(baustein('KI-Schicht')).findByText('aktiv: recorded')).toBeInTheDocument();
     expect(within(baustein('Suche (RAG)')).getByText('bereit')).toBeInTheDocument();
     expect(
       within(baustein('CI und Freigaben')).getByText(`${CI_PRUEFUNGEN.length} Prüfungen`),

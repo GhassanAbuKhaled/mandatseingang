@@ -1,3 +1,4 @@
+import type { AiProvider } from '@plattform/ai';
 import type { AuthUser } from '@plattform/auth';
 import type { components } from '@plattform/contract';
 
@@ -23,8 +24,7 @@ export type StoreFactory = (user: AuthUser, token: string) => Store;
 export interface AppDeps {
   auth: AuthProvider;
   stores: StoreFactory;
-  /** Platzhalter bis Task 8 (echter `AiProvider`). */
-  ai?: { readonly name: 'mock' | 'recorded' | 'claude' | 'openai-compatible' };
+  ai?: AiProvider;
   /** Platzhalter bis Task 9 (echter `Retriever`). */
   retriever?: unknown;
   now?: () => Date;

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",
+    "@plattform/ai": "*",
     "@plattform/auth": "*",
     "@plattform/contract": "*",
     "@supabase/supabase-js": "^2.120.1",
