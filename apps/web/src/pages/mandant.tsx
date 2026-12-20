@@ -20,6 +20,7 @@ function NeueAnfrage({ unternehmenVorbelegt }: { unternehmenVorbelegt: string })
   const queryClient = useQueryClient();
   const titelId = useId();
   const zaehlerId = useId();
+  const fehltId = useId();
   const [betreff, setBetreff] = useState('');
   // `null`: noch nicht angefasst – dann gilt die Vorbelegung (kommt nach, sobald /me geladen ist).
   const [eigenesUnternehmen, setUnternehmen] = useState<string | null>(null);
@@ -29,6 +30,15 @@ function NeueAnfrage({ unternehmenVorbelegt }: { unternehmenVorbelegt: string })
 
   const laenge = text.trim().length;
   const gueltig = betreff.trim().length >= BETREFF_MIN && laenge >= TEXT_MIN && laenge <= TEXT_MAX;
+  // Warum „Anfrage senden“ gesperrt ist – erst, wenn die Person angefangen hat zu schreiben.
+  const fehlt = [
+    betreff.trim().length < BETREFF_MIN && `ein Betreff mit mindestens ${BETREFF_MIN} Zeichen`,
+    laenge < TEXT_MIN && `Ihr Anliegen mit mindestens ${TEXT_MIN} Zeichen`,
+  ].filter(Boolean);
+  const fehltText =
+    fehlt.length > 0 && (betreff.trim() || text.trim())
+      ? `Zum Senden fehlt noch: ${fehlt.join(' und ')}.`
+      : null;
 
   const senden = useMutation({
     mutationFn: async () => {
@@ -125,13 +135,22 @@ function NeueAnfrage({ unternehmenVorbelegt }: { unternehmenVorbelegt: string })
           )}
         </Field>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <Button type="submit" disabled={!gueltig || senden.isPending}>
+          <Button
+            type="submit"
+            disabled={!gueltig || senden.isPending}
+            aria-describedby={fehltText ? fehltId : undefined}
+          >
             Anfrage senden
           </Button>
           <p className="m-0 flex-[1_1_260px] text-[13px] text-muted">
             Eine KI sortiert Ihre Anfrage vor. Eine Person der Kanzlei prüft und entscheidet.
           </p>
         </div>
+        {fehltText && (
+          <p id={fehltId} className="m-0 text-[13px] font-medium text-dringlichkeit-mittel">
+            {fehltText}
+          </p>
+        )}
         <div role="status">
           {gesendet && (
             <p className="m-0 rounded-tile bg-status-angenommen-bg px-3.5 py-3 text-sm text-status-angenommen">

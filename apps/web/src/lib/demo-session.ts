@@ -27,6 +27,6 @@ export function createDemoSession(backend: DemoBackend = createDemoBackend()): S
     subscribe: store.subscribe,
     getSnapshot: store.get,
     api: createApiClient({ fetch: backend.fetch, getToken: () => store.get().token }),
-    demo: { users: backend.users, reset: backend.reset },
+    demo: { users: backend.users, reset: backend.reset, beispielBetreff: backend.beispielBetreff },
   };
 }

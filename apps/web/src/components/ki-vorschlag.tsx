@@ -173,7 +173,7 @@ function Vorschlag({ triage }: { triage: Triage }) {
 
       {triage.offeneFragen.length > 0 && (
         <div className="flex flex-col gap-2.5">
-          <h3 className="m-0 text-[15px] font-heading">Offene Fragen an die Mandantin</h3>
+          <h3 className="m-0 text-[15px] font-heading">Offene Fragen an die Mandantschaft</h3>
           <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-normal text-ink-2 marker:text-muted">
             {triage.offeneFragen.map((frage) => (
               <li key={frage}>{frage}</li>

@@ -1,10 +1,10 @@
 import { can } from '@plattform/auth';
-import { AUFNAHMEN } from 'api/browser';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatZahl } from '../lib/format.ts';
 import { LINKS } from '../lib/links.ts';
-import { MESSUNG } from '../lib/messung.ts';
+import { METHODE_LABEL } from '../lib/labels.ts';
+import { folgenSatz, MESSUNG, offeneVerfahren } from '../lib/messung.ts';
 import { useSession } from '../lib/session.ts';
 import { MandatseingangLogo } from '../logo.tsx';
 import { Code } from '../ui/code.tsx';
@@ -85,8 +85,13 @@ export function UeberSeite() {
   const fehlerId = useId();
   const belegeId = useId();
   const kanzlei = can(me ? { role: me.rolle } : null, 'anfrage:lesen:alle');
-  const bm25 = MESSUNG.ergebnisse.find((e) => e.methode === 'bm25');
-  const hatAufnahmen = Object.keys(AUFNAHMEN).length > 0;
+  const offen = offeneVerfahren();
+  const folgen = folgenSatz(offen);
+  // Wie auf /messung: nur gemessene Verfahren, „… folgt“ aus dem, was noch fehlt.
+  const messwerte = MESSUNG.ergebnisse.map(
+    (e) =>
+      `Hit@${MESSUNG.k} ${formatZahl(e.hitAt3)} und MRR ${formatZahl(e.mrr)} für die ${METHODE_LABEL[e.methode] ?? e.methode}`,
+  );
 
   const zeilen: [string, ReactNode, ReactNode][] = [
     [
@@ -106,15 +111,17 @@ export function UeberSeite() {
     ],
     [
       'KI',
-      hatAufnahmen
-        ? 'Aufgezeichnete Claude-Antworten für die Beispiele, für freien Text ein regelbasierter Testmodus'
-        : 'Regelbasierter Testmodus (Claude-Antworten werden noch aufgezeichnet)',
+      // Stimmt, solange es die Aufnahmen gibt (ein Test prüft das an aufnahmen.json); laden muss
+      // sie diese Seite nicht, das tut nur die Demo.
+      'Aufgezeichnete Claude-Antworten für die Beispiele, für freien Text ein regelbasierter Testmodus',
       'Claude oder ein eigenes Modell in der EU, umschaltbar',
     ],
     [
       'Suche',
       'Stichwortsuche (BM25) im Browser',
-      'Stichwortsuche (BM25) im Server; hybrid mit pgvector folgt',
+      offen.includes('hybrid')
+        ? 'Stichwortsuche (BM25) im Server; hybrid mit pgvector folgt'
+        : 'Hybrid: Volltextsuche plus pgvector',
     ],
     ['API', 'Dieselbe Hono-App, direkt im Browser ausgeführt', 'Hono-Server mit Node'],
   ];
@@ -243,6 +250,11 @@ export function UeberSeite() {
             ))}
           </tbody>
         </Table>
+        <p className="m-0 max-w-[75ch] text-sm leading-normal text-muted-2">
+          Die Antworten zu den Beispielanfragen wurden einmal am 20.12.2026 mit Claude aufgezeichnet
+          und werden in der Demo abgespielt. Die Zeiten im Verlauf gehören zur fiktiven
+          Vorgeschichte.
+        </p>
       </section>
 
       <section aria-labelledby={fehlerId} className="flex flex-col gap-3">
@@ -283,8 +295,8 @@ export function UeberSeite() {
           <Beleg
             titel="Messung der Suche"
             text={
-              bm25
-                ? `Hit@3 ${formatZahl(bm25.hitAt3)} und MRR ${formatZahl(bm25.mrr)} für die Stichwortsuche (BM25) auf ${MESSUNG.faelle} Testanfragen. Vektor- und Hybridsuche folgen.`
+              messwerte.length > 0
+                ? `${messwerte.join('; ')} auf ${MESSUNG.faelle} Testanfragen.${folgen ? ` ${folgen}.` : ''}`
                 : 'Noch keine Messung.'
             }
           >

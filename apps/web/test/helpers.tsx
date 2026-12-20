@@ -1,3 +1,4 @@
+import type { components } from '@plattform/contract';
 import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { StrictMode } from 'react';
@@ -105,3 +106,47 @@ export function patchBackend(
 
 /** Pfad und Methode einer Anfrage, z. B. `GET /api/anfragen`. */
 export const route = (req: Request) => `${req.method} ${new URL(req.url).pathname}`;
+
+type Triage = components['schemas']['Triage'];
+type AnfrageDetail = components['schemas']['AnfrageDetail'];
+
+/** Ungültige Triage: zweimal durch die Prüfung gefallen, ohne Einordnung. */
+export const ungueltigeTriage = (t: Triage): Triage => {
+  const { rechtsgebiet, dringlichkeit, dringlichkeitGrund, zusammenfassung, ...rest } = t;
+  void [rechtsgebiet, dringlichkeit, dringlichkeitGrund, zusammenfassung];
+  return {
+    ...rest,
+    gueltig: false,
+    fehler: [
+      'Zitat nicht im Anfragetext gefunden: "Frist läuft am Montag ab"',
+      'Quelle nicht unter den gefundenen Passagen: gwb-999',
+    ],
+    fristen: [],
+    offeneFragen: [],
+    quellen: [],
+    versuche: 2,
+    pruefungen: {
+      formatGueltig: true,
+      zitate: { woertlich: 0, gesamt: 1 },
+      quellen: { ausSuche: 1, gesamt: 2 },
+    },
+  };
+};
+
+/**
+ * Demo-Backend, das die Triage der Anfrage `id` in Detail-Antworten (GET und Öffnen) umbaut,
+ * solange `aktiv()`. `roh` ist das Backend ohne Umbau (z. B. für den echten Stand per API).
+ */
+export function mitTriage(
+  id: string,
+  umbau: (t: Triage) => Triage,
+  aktiv: () => boolean = () => true,
+) {
+  const { backend, requests } = recordingBackend();
+  const gepatcht = patchBackend(backend, (_req, json) => {
+    const d = json as AnfrageDetail;
+    if (!aktiv() || d?.id !== id || !d.triage) return undefined;
+    return { ...d, triage: umbau(d.triage) };
+  });
+  return { backend: gepatcht, requests, roh: backend };
+}

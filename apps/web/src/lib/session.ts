@@ -23,6 +23,8 @@ export interface Session {
 
 export interface DemoSteuerung {
   users: readonly AuthUser[];
+  /** Betreff der ersten Beispielanfrage (für den Rundgang); `null`, wenn es keine gibt. */
+  beispielBetreff: string | null;
   /** Legt die Daten der Demo neu an (wie beim ersten Start); fertig, wenn das Promise erfüllt ist. */
   reset(): Promise<void>;
 }

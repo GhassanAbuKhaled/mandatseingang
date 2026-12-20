@@ -2,6 +2,7 @@ import { Bm25Retriever, MockProvider, RecordedProvider, type Passage } from '@pl
 import type { AuthUser } from '@plattform/auth';
 import {
   AUFNAHMEN,
+  BEISPIELE,
   createApp,
   createDemoAuth,
   createMemoryStore,
@@ -35,6 +36,8 @@ export interface DemoBackend {
   reset(): Promise<void>;
   /** Für den Rollenwechsel: nur die drei Demo-Benutzer. */
   users: readonly AuthUser[];
+  /** Betreff der ersten Beispielanfrage (Rundgang „Beispiel öffnen“). */
+  beispielBetreff: string | null;
 }
 
 function storagePersistence(
@@ -121,6 +124,7 @@ export function createDemoBackend(
   // Jede Anfrage wartet, bis die Demo-Daten stehen.
   let bereit: Promise<void> = memory.restored ? Promise.resolve() : seed();
   return {
+    beispielBetreff: BEISPIELE[0]?.betreff ?? null,
     fetch: async (req) => {
       await bereit;
       return app.fetch(req);

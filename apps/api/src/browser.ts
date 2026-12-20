@@ -19,5 +19,5 @@ export {
 } from './domain/regeln.ts';
 export { DEMO_STICHTAG, kalendertag, tageZwischen } from './domain/stichtag.ts';
 export { MIT_EINORDNUNG } from './domain/training.ts';
-export { BEISPIELE } from './domain/beispiele.ts';
-export { AUFNAHMEN } from './domain/aufnahmen.ts';
+// Bewusst nicht hier: Aufnahmen und Beispiele. Die braucht nur die Demo (apps/web/src/lib/
+// demo-backend.ts, per dynamischem Import); ohne Demo-Modus gehören sie nicht ins Bundle.

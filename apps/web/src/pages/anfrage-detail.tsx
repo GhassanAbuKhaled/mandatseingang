@@ -128,7 +128,7 @@ export function AnfrageDetailSeite() {
               id={anfrageTitel}
               className="m-0 text-[13px] font-semibold tracking-[.04em] text-muted uppercase"
             >
-              Anfrage der Mandantin
+              Anfrage im Wortlaut
             </h2>
             <AnfrageText text={anfrage.text} zitate={zitate} />
             {markiert && (

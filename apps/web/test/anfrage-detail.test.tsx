@@ -4,19 +4,20 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { herkunftLabel } from '../src/lib/labels.ts';
 import {
+  apiAls,
   idVon,
   mandant,
+  mitTriage,
   partner,
-  patchBackend,
   recordingBackend,
   renderApp,
   route,
   sachbearbeitung,
   sitzungAls,
+  ungueltigeTriage,
 } from './helpers.tsx';
 
 type Triage = components['schemas']['Triage'];
-type AnfrageDetail = components['schemas']['AnfrageDetail'];
 
 const BETREFF = 'Vorabinformation erhalten – Zuschlag an Mitbewerber';
 const ZITAT = 'Am 14.12.2026 haben wir per E-Mail die Information erhalten';
@@ -45,39 +46,7 @@ const aufgezeichnet = (t: Triage): Triage => ({
   },
 });
 
-/** Ungültige Triage: zweimal durch die Prüfung gefallen. */
-const ungueltig = (t: Triage): Triage => {
-  const { rechtsgebiet, dringlichkeit, dringlichkeitGrund, zusammenfassung, ...rest } = t;
-  void [rechtsgebiet, dringlichkeit, dringlichkeitGrund, zusammenfassung];
-  return {
-    ...rest,
-    gueltig: false,
-    fehler: [
-      'Zitat nicht im Anfragetext gefunden: "Frist läuft am Montag ab"',
-      'Quelle nicht unter den gefundenen Passagen: gwb-999',
-    ],
-    fristen: [],
-    offeneFragen: [],
-    quellen: [],
-    versuche: 2,
-    pruefungen: {
-      formatGueltig: true,
-      zitate: { woertlich: 0, gesamt: 1 },
-      quellen: { ausSuche: 1, gesamt: 2 },
-    },
-  };
-};
-
-/** Ersetzt die Triage der Anfrage `id` in Detail-Antworten (GET und Öffnen), solange `aktiv()`. */
-function mitTriage(id: string, umbau: (t: Triage) => Triage, aktiv: () => boolean = () => true) {
-  const { backend, requests } = recordingBackend();
-  const gepatcht = patchBackend(backend, (_req, json) => {
-    const d = json as AnfrageDetail;
-    if (!aktiv() || d?.id !== id || !d.triage) return undefined;
-    return { ...d, triage: umbau(d.triage) };
-  });
-  return { backend: gepatcht, requests, roh: backend };
-}
+const ungueltig = ungueltigeTriage;
 
 describe('Anfrage-Detail (Kanzlei)', () => {
   it('Sven sieht Anfragetext mit Markierung, KI-Vorschlag mit Herkunft, Prüfungen und Quellen', async () => {
@@ -89,7 +58,7 @@ describe('Anfrage-Detail (Kanzlei)', () => {
     expect(screen.getByText('A-2026-0142')).toBeInTheDocument();
     expect(screen.getByText('Musterwerke GmbH · Mara Mandantin')).toBeInTheDocument();
 
-    const anfrage = screen.getByRole('region', { name: 'Anfrage der Mandantin' });
+    const anfrage = screen.getByRole('region', { name: 'Anfrage im Wortlaut' });
     expect(anfrage.querySelector('mark')).toHaveTextContent(ZITAT);
     expect(
       within(anfrage).getByText('Markiert: Stellen, die der KI-Vorschlag wörtlich zitiert.'),
@@ -106,6 +75,10 @@ describe('Anfrage-Detail (Kanzlei)', () => {
     expect(within(ki).getByText('1 von 1 Zitat wörtlich im Text')).toBeInTheDocument();
     expect(within(ki).getByText('2 von 2 Quellen aus der Suche')).toBeInTheDocument();
     expect(within(ki).getByText('Vergaberecht')).toBeInTheDocument();
+    // Ohne bekanntes Geschlecht neutral formuliert.
+    expect(
+      within(ki).getByRole('heading', { name: 'Offene Fragen an die Mandantschaft' }),
+    ).toBeInTheDocument();
     expect(within(ki).getByText(`Zitat: „${ZITAT}“`)).toBeInTheDocument();
     // gwb-134 ist der 5. Treffer der Suche → Q5; der Titel des Gesetzes ohne Überschrift.
     expect(within(ki).getByText('Quelle Q5 · § 134 GWB')).toBeInTheDocument();
@@ -158,7 +131,7 @@ describe('Anfrage-Detail (Kanzlei)', () => {
     ]);
     expect(within(ki).getByText('0 von 1 Zitat wörtlich im Text')).toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: 'Anfrage der Mandantin' }).querySelector('mark'),
+      screen.getByRole('region', { name: 'Anfrage im Wortlaut' }).querySelector('mark'),
     ).toBeNull();
 
     patchAktiv = false;
@@ -168,6 +141,44 @@ describe('Anfrage-Detail (Kanzlei)', () => {
     );
     expect(requests.filter((r) => route(r) === `POST /api/anfragen/${id}/triage`)).toHaveLength(1);
     expect(await screen.findByText('Antwortformat gültig')).toBeInTheDocument();
+  });
+
+  it('nach „Erneut versuchen“ zeigt und sendet Korrigieren die Werte des neuen KI-Vorschlags', async () => {
+    const id = await idVon(recordingBackend().backend, BETREFF);
+    let patchAktiv = true;
+    const { backend, requests, roh } = mitTriage(id, ungueltig, () => patchAktiv);
+    renderApp(`/anfrage/${id}`, sitzungAls(backend, partner));
+    const ki = await screen.findByRole('region', { name: 'KI-Vorschlag' });
+    await within(ki).findByRole('heading', { name: 'KI-Vorschlag nicht verwendbar' });
+
+    patchAktiv = false;
+    await userEvent.click(within(ki).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText('Antwortformat gültig')).toBeInTheDocument();
+    const { data } = await apiAls(roh, partner).GET('/anfragen/{id}', {
+      params: { path: { id } },
+    });
+    const neu = data!.triage!;
+    expect(neu.gueltig).toBe(true);
+
+    const panel = screen.getByRole('region', { name: 'Entscheidung' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigieren' }));
+    const dringlichkeit = within(panel).getByRole('combobox', { name: 'Dringlichkeit' });
+    expect(within(panel).getByRole('combobox', { name: 'Rechtsgebiet' })).toHaveValue(
+      neu.rechtsgebiet,
+    );
+    expect(dringlichkeit).toHaveValue(neu.dringlichkeit);
+
+    // Nur die Dringlichkeit ändern: Das angezeigte Rechtsgebiet geht so mit, wie es zu sehen war.
+    const andere = neu.dringlichkeit === 'hoch' ? 'mittel' : 'hoch';
+    await userEvent.selectOptions(dringlichkeit, andere);
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigiert annehmen' }));
+    expect(await within(panel).findByText('Korrigiert und angenommen')).toBeInTheDocument();
+    const gesendet = requests.filter((r) => route(r) === `POST /api/anfragen/${id}/entscheidungen`);
+    expect(await gesendet[0]!.json()).toEqual({
+      aktion: 'korrigieren',
+      rechtsgebiet: neu.rechtsgebiet,
+      dringlichkeit: andere,
+    });
   });
 
   it('öffnet die Anfrage beim Laden genau einmal (auch im StrictMode)', async () => {

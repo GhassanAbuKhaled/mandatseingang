@@ -1,4 +1,3 @@
-import { BEISPIELE } from 'api/browser';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { AnfrageKurz } from '../lib/anfragen.ts';
@@ -43,8 +42,9 @@ export function DemoTour({ eintraege }: { eintraege: readonly AnfrageKurz[] | un
   const demo = useDemo();
   const session = useSession();
   const mandantin = demo?.users.find((u) => u.role === 'mandant');
+  // Die erste Beispielanfrage kennt nur die Demo (Beispiele gehören nicht ins Bundle ohne Demo).
   const beispiel =
-    eintraege?.find((e) => e.betreff === BEISPIELE[0]?.betreff) ?? eintraege?.[0] ?? null;
+    eintraege?.find((e) => e.betreff === demo?.beispielBetreff) ?? eintraege?.[0] ?? null;
   const alsMandantin = () => {
     if (mandantin) session.switchTo?.(mandantin.id);
   };

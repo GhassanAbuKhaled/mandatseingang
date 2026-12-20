@@ -25,6 +25,24 @@ describe('Mandantenportal (/mandant)', () => {
     ).toBeInTheDocument();
   });
 
+  it('sagt, warum „Anfrage senden“ gesperrt ist, wenn der Betreff zu kurz ist', async () => {
+    oeffne();
+    const senden = screen.getByRole('button', { name: 'Anfrage senden' });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Betreff' }), 'ab');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Ihr Anliegen' }),
+      'Unser Lieferant hat den Vertrag gekündigt.',
+    );
+    expect(senden).toBeDisabled();
+    const grund = 'Zum Senden fehlt noch: ein Betreff mit mindestens 3 Zeichen.';
+    expect(screen.getByText(grund)).toBeInTheDocument();
+    expect(senden).toHaveAccessibleDescription(grund);
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Betreff' }), 'c');
+    expect(senden).toBeEnabled();
+    expect(screen.queryByText(/Zum Senden fehlt noch/)).not.toBeInTheDocument();
+  });
+
   it('Zähler; mit 19 Zeichen bleibt „Anfrage senden“ gesperrt, ab 20 nicht mehr', async () => {
     const { requests } = oeffne();
     const senden = screen.getByRole('button', { name: 'Anfrage senden' });

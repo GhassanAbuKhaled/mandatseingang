@@ -10,10 +10,15 @@ describe('Rahmen der App (Demo-Modus)', () => {
     renderApp('/');
     expect(screen.getByRole('heading', { name: 'Eingang', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('Musterkanzlei · Prototyp')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Partnerin' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Partnerin' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     expect(screen.getByText('Paula Partnerin')).toBeInTheDocument();
     expect(screen.getByText(/alle Daten bleiben in Ihrem Browser\./)).toBeInTheDocument();
-    expect(await screen.findByText('Vorabinformation erhalten – Zuschlag an Mitbewerber')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Vorabinformation erhalten – Zuschlag an Mitbewerber'),
+    ).toBeInTheDocument();
   });
 
   it('Rollenwechsel zeigt die drei Demo-Rollen mit ihren Namen', () => {
@@ -36,14 +41,18 @@ describe('Rahmen der App (Demo-Modus)', () => {
     });
     renderApp('/', store);
     expect(
-      await screen.findByText('Die Anfragen konnten nicht geladen werden. Bitte laden Sie die Seite neu.'),
+      await screen.findByText(
+        'Die Anfragen konnten nicht geladen werden. Bitte laden Sie die Seite neu.',
+      ),
     ).toBeInTheDocument();
   });
 
   it('Fußzeile: fiktive Daten, Version; ohne VITE_REPO_URL keine Repository-Links', () => {
     renderApp('/');
     const fuss = screen.getByRole('contentinfo');
-    expect(fuss).toHaveTextContent('Alle Personen, Firmen und Fälle sind fiktiv · keine Rechtsberatung');
+    expect(fuss).toHaveTextContent(
+      'Alle Personen, Firmen und Fälle sind fiktiv · keine Rechtsberatung',
+    );
     expect(fuss).toHaveTextContent('Version lokal');
     expect(screen.queryByRole('link', { name: /Commit/ })).not.toBeInTheDocument();
   });

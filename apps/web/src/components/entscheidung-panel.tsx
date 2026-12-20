@@ -2,7 +2,7 @@ import { can } from '@plattform/auth';
 import type { components } from '@plattform/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BEREITS_ENTSCHIEDEN, pruefeEntscheidung, REGEL_WEITERLEITEN } from 'api/browser';
-import { Check } from 'lucide-react';
+import { Check, CircleMinus, Forward, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ApiFehler, problemDetail, schluessel, type AnfrageDetail } from '../lib/anfragen.ts';
 import { formatDatum } from '../lib/format.ts';
@@ -16,6 +16,7 @@ type EntscheidungNeu = components['schemas']['EntscheidungNeu'];
 type Rechtsgebiet = components['schemas']['Rechtsgebiet'];
 type Dringlichkeit = components['schemas']['Dringlichkeit'];
 type Modus = 'korrigieren' | 'weiterleiten' | 'ablehnen';
+type Feld = 'rechtsgebiet' | 'dringlichkeit' | 'an' | 'begruendung';
 
 const RECHTSGEBIETE = Object.keys(RECHTSGEBIET_LABEL) as Rechtsgebiet[];
 const DRINGLICHKEITEN = Object.keys(DRINGLICHKEIT_LABEL) as Dringlichkeit[];
@@ -26,10 +27,34 @@ const ERGEBNIS_FARBE: Record<string, string> = {
   weitergeleitet: 'bg-status-weitergeleitet-bg text-status-weitergeleitet',
 };
 
+/** Symbol je Ergebnis: Häkchen nur fürs Annehmen, die Ablehnung neutral. */
+const ERGEBNIS_SYMBOL: Record<string, LucideIcon> = {
+  angenommen: Check,
+  abgelehnt: CircleMinus,
+  weitergeleitet: Forward,
+};
+
+/** Feld, das beim Öffnen eines Formulars den Fokus bekommt. */
+const ERSTES_FELD: Record<Modus, Feld> = {
+  korrigieren: 'rechtsgebiet',
+  weiterleiten: 'an',
+  ablehnen: 'begruendung',
+};
+
+/** Ohne verwendbaren KI-Vorschlag ordnet die Person selbst ein: beide Werte sind nötig. */
+export const REGEL_OHNE_KI =
+  'Ohne verwendbaren KI-Vorschlag sind Rechtsgebiet und Dringlichkeit nötig.';
+export const ANNEHMEN_OHNE_KI =
+  'Ohne verwendbaren KI-Vorschlag gibt es nichts anzunehmen. Ordnen Sie die Anfrage über „Korrigieren“ selbst ein.';
+export const KORRIGIEREN_UNVERAENDERT =
+  'Ändern Sie mindestens einen Wert. Passt der Vorschlag, nehmen Sie ihn an.';
+
 /**
  * Entscheidung der Kanzlei: annehmen, korrigieren, weiterleiten (nur Partnerin), ablehnen (mit
  * Begründung). Die Regeln prüft vor dem Senden dieselbe Funktion wie der Server; Meldungen des
- * Servers (Regel, 409) erscheinen wörtlich.
+ * Servers (Regel, 409) erscheinen wörtlich. Strenger als der Server: Ohne verwendbaren
+ * KI-Vorschlag gibt es kein „Annehmen“, und „Korrigieren“ braucht dann beide Werte; mit
+ * Vorschlag sendet „Korrigieren“ erst, wenn sich ein Wert geändert hat.
  */
 export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   const titelId = useId();
@@ -38,13 +63,23 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   const queryClient = useQueryClient();
   const [modus, setModus] = useState<Modus | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
-  const [feldFehler, setFeldFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<{ feld: Feld; text: string } | null>(null);
   const ki = anfrage.triage?.gueltig ? anfrage.triage : undefined;
-  const [rechtsgebiet, setRechtsgebiet] = useState<Rechtsgebiet | ''>(ki?.rechtsgebiet ?? '');
-  const [dringlichkeit, setDringlichkeit] = useState<Dringlichkeit | ''>(ki?.dringlichkeit ?? '');
+  // Werte des Formulars; beim Öffnen von „Korrigieren“ aus dem *aktuellen* KI-Vorschlag gesetzt
+  // (der kann sich nach „Erneut versuchen“ geändert haben, ohne dass das Panel neu startet).
+  const [rechtsgebiet, setRechtsgebiet] = useState<Rechtsgebiet | ''>('');
+  const [dringlichkeit, setDringlichkeit] = useState<Dringlichkeit | ''>('');
   const [begruendung, setBegruendung] = useState('');
   const [an, setAn] = useState('');
-  const ersterFeldRef = useRef<HTMLSelectElement & HTMLTextAreaElement>(null);
+  const felder = useRef<Partial<Record<Feld, HTMLSelectElement | HTMLTextAreaElement | null>>>({});
+  const annehmenGrundId = useId();
+  const unveraendertId = useId();
+  // Korrigieren ohne Änderung wäre ein Annehmen: erst senden, wenn ein Wert abweicht.
+  const unveraendert =
+    modus === 'korrigieren' &&
+    !!ki &&
+    rechtsgebiet === ki.rechtsgebiet &&
+    dringlichkeit === ki.dringlichkeit;
   const ausloeser = useRef<Partial<Record<Modus, HTMLButtonElement | null>>>({});
   const ergebnisRef = useRef<HTMLDivElement>(null);
 
@@ -65,7 +100,7 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   const anGewaehlt = an || ziele[0]?.id || '';
 
   useEffect(() => {
-    if (modus) ersterFeldRef.current?.focus();
+    if (modus) felder.current[ERSTES_FELD[modus]]?.focus();
   }, [modus]);
 
   const senden = useMutation({
@@ -103,9 +138,19 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   });
 
   function oeffne(neu: Modus) {
+    if (neu === 'korrigieren') {
+      setRechtsgebiet(ki?.rechtsgebiet ?? '');
+      setDringlichkeit(ki?.dringlichkeit ?? '');
+    }
     setModus(neu);
     setFeldFehler(null);
     setMeldung(null);
+  }
+
+  /** Meldung am Feld, Fokus dorthin; gesendet wird nichts. */
+  function fehlerAm(feld: Feld, text: string) {
+    setFeldFehler({ feld, text });
+    felder.current[feld]?.focus();
   }
 
   function abbrechen() {
@@ -117,14 +162,10 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   }
 
   /** Prüft mit der Regel des Servers; bei einem Verstoß Meldung am Feld, nichts wird gesendet. */
-  function entscheide(body: EntscheidungNeu) {
+  function entscheide(body: EntscheidungNeu, feld: Feld) {
     const kanzleiIds = (personen.data ?? []).map((p) => p.id);
     const regel = pruefeEntscheidung(body, { kanzleiIds });
-    if (regel) {
-      setFeldFehler(regel);
-      ersterFeldRef.current?.focus();
-      return;
-    }
+    if (regel) return fehlerAm(feld, regel);
     setFeldFehler(null);
     setMeldung(null);
     senden.mutate(body);
@@ -133,21 +174,33 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   function absenden(event: FormEvent) {
     event.preventDefault();
     if (modus === 'ablehnen') {
-      entscheide({ aktion: 'ablehnen', begruendung: begruendung.trim() || undefined });
+      entscheide(
+        { aktion: 'ablehnen', begruendung: begruendung.trim() || undefined },
+        'begruendung',
+      );
     } else if (modus === 'korrigieren') {
-      entscheide({
-        aktion: 'korrigieren',
-        ...(rechtsgebiet && { rechtsgebiet }),
-        ...(dringlichkeit && { dringlichkeit }),
-      });
+      if (unveraendert) return;
+      if (!ki && !rechtsgebiet) return fehlerAm('rechtsgebiet', REGEL_OHNE_KI);
+      if (!ki && !dringlichkeit) return fehlerAm('dringlichkeit', REGEL_OHNE_KI);
+      // Beide Werte so, wie sie zu sehen sind (nicht nur die geänderten).
+      entscheide(
+        {
+          aktion: 'korrigieren',
+          ...(rechtsgebiet && { rechtsgebiet }),
+          ...(dringlichkeit && { dringlichkeit }),
+        },
+        'rechtsgebiet',
+      );
     } else if (modus === 'weiterleiten') {
-      if (!anGewaehlt) return setFeldFehler(REGEL_WEITERLEITEN);
-      entscheide({ aktion: 'weiterleiten', an: anGewaehlt });
+      if (!anGewaehlt) return fehlerAm('an', REGEL_WEITERLEITEN);
+      entscheide({ aktion: 'weiterleiten', an: anGewaehlt }, 'an');
     }
   }
 
   const letzte = anfrage.entscheidungen?.at(-1);
   const sendet = senden.isPending;
+  const fehlerFuer = (feld: Feld) => (feldFehler?.feld === feld ? feldFehler.text : null);
+  const Symbol = ERGEBNIS_SYMBOL[anfrage.status] ?? Check;
 
   return (
     <section
@@ -170,7 +223,7 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
           tabIndex={-1}
           className={`flex items-start gap-2.5 rounded-tile p-3.5 ${ERGEBNIS_FARBE[anfrage.status] ?? 'bg-surface-soft text-ink'}`}
         >
-          <Check aria-hidden="true" size={20} strokeWidth={2.4} className="mt-0.5 shrink-0" />
+          <Symbol aria-hidden="true" size={20} strokeWidth={2.4} className="mt-0.5 shrink-0" />
           <div className="flex flex-col gap-1">
             <strong className="text-[15px] font-semibold">{entscheidungLabel(letzte)}</strong>
             <span className="text-[13px] text-ink-2">
@@ -192,7 +245,8 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
         <>
           <div className="grid grid-cols-2 gap-2.5">
             <Button
-              disabled={sendet}
+              disabled={sendet || !ki}
+              aria-describedby={ki ? undefined : annehmenGrundId}
               onClick={() => {
                 setMeldung(null);
                 senden.mutate({ aktion: 'annehmen' });
@@ -233,6 +287,11 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
               Ablehnen
             </Button>
           </div>
+          {!ki && (
+            <p id={annehmenGrundId} className="m-0 text-[13px] leading-normal text-ink-2">
+              {ANNEHMEN_OHNE_KI}
+            </p>
+          )}
           <p className="m-0 text-[13px] leading-normal text-muted">
             Jede Entscheidung wird mit Person, Zeit sowie Vorher und Nachher gespeichert und fließt
             in den Trainingsdaten-Export ein.
@@ -244,15 +303,18 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
         <form onSubmit={absenden} noValidate className="flex flex-col gap-3.5">
           {modus === 'korrigieren' && (
             <>
-              <Field label="Rechtsgebiet" error={feldFehler}>
+              <Field label="Rechtsgebiet" error={fehlerFuer('rechtsgebiet')}>
                 {(control) => (
                   <Select
                     {...control}
-                    ref={ersterFeldRef}
+                    ref={(el) => {
+                      felder.current.rechtsgebiet = el;
+                    }}
                     value={rechtsgebiet}
                     onChange={(e) => setRechtsgebiet(e.target.value as Rechtsgebiet | '')}
                   >
-                    {!ki?.rechtsgebiet && <option value="">Bitte wählen</option>}
+                    {/* Solange nichts gewählt ist: sonst zeigte der Browser die erste Option an. */}
+                    {rechtsgebiet === '' && <option value="">Bitte wählen</option>}
                     {RECHTSGEBIETE.map((r) => (
                       <option key={r} value={r}>
                         {RECHTSGEBIET_LABEL[r]}
@@ -261,14 +323,17 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
                   </Select>
                 )}
               </Field>
-              <Field label="Dringlichkeit">
+              <Field label="Dringlichkeit" error={fehlerFuer('dringlichkeit')}>
                 {(control) => (
                   <Select
                     {...control}
+                    ref={(el) => {
+                      felder.current.dringlichkeit = el;
+                    }}
                     value={dringlichkeit}
                     onChange={(e) => setDringlichkeit(e.target.value as Dringlichkeit | '')}
                   >
-                    {!ki?.dringlichkeit && <option value="">Bitte wählen</option>}
+                    {dringlichkeit === '' && <option value="">Bitte wählen</option>}
                     {DRINGLICHKEITEN.map((d) => (
                       <option key={d} value={d}>
                         {DRINGLICHKEIT_LABEL[d]}
@@ -285,14 +350,16 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
               label="Weiterleiten an"
               hint="Nur die Rolle Partnerin darf weiterleiten."
               error={
-                feldFehler ??
+                fehlerFuer('an') ??
                 (personen.isError ? 'Die Personen konnten nicht geladen werden.' : null)
               }
             >
               {(control) => (
                 <Select
                   {...control}
-                  ref={ersterFeldRef}
+                  ref={(el) => {
+                    felder.current.an = el;
+                  }}
                   value={anGewaehlt}
                   onChange={(e) => setAn(e.target.value)}
                 >
@@ -308,11 +375,13 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
           )}
 
           {modus === 'ablehnen' && (
-            <Field label="Begründung (Pflicht)" error={feldFehler}>
+            <Field label="Begründung (Pflicht)" error={fehlerFuer('begruendung')}>
               {(control) => (
                 <Textarea
                   {...control}
-                  ref={ersterFeldRef}
+                  ref={(el) => {
+                    felder.current.begruendung = el;
+                  }}
                   rows={3}
                   maxLength={1000}
                   placeholder="z. B. Kein Mandat in diesem Bereich"
@@ -323,12 +392,18 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
             </Field>
           )}
 
+          {unveraendert && (
+            <p id={unveraendertId} className="m-0 text-[13px] leading-normal text-ink-2">
+              {KORRIGIEREN_UNVERAENDERT}
+            </p>
+          )}
           <div className="flex gap-2.5">
             <Button
               type="submit"
               variant={modus === 'ablehnen' ? 'danger-solid' : 'primary'}
               className="flex-1"
-              disabled={sendet}
+              disabled={sendet || unveraendert}
+              aria-describedby={unveraendert ? unveraendertId : undefined}
             >
               {modus === 'korrigieren'
                 ? 'Korrigiert annehmen'

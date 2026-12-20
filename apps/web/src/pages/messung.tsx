@@ -1,16 +1,14 @@
 import { formatTag, formatZahl } from '../lib/format.ts';
 import { METHODE_LABEL } from '../lib/labels.ts';
 import { LINKS } from '../lib/links.ts';
-import { MESSUNG } from '../lib/messung.ts';
+import { folgenSatz, MESSUNG, offeneVerfahren } from '../lib/messung.ts';
 import { Code } from '../ui/code.tsx';
 import { Table, Td, Th } from '../ui/table.tsx';
-
-const ALLE_VERFAHREN = ['bm25', 'vektor', 'hybrid'];
 
 /** Messung der Suche: Hit@3 und MRR aus `docs/messung-suche.json`, nichts geschätzt. */
 export function MessungSeite() {
   const gemessen = new Set(MESSUNG.ergebnisse.map((e) => e.methode));
-  const offen = ALLE_VERFAHREN.filter((v) => !gemessen.has(v));
+  const folgen = folgenSatz(offeneVerfahren());
   return (
     <div className="flex max-w-[860px] flex-col gap-6">
       <title>Messung der Suche – Mandatseingang</title>
@@ -61,12 +59,10 @@ export function MessungSeite() {
         </div>
       </dl>
 
-      {offen.length > 0 && (
+      {folgen && (
         <p className="m-0 rounded-tile bg-brand-tint px-4 py-3 text-sm leading-normal text-brand">
-          Bisher gemessen: {[...gemessen].map((m) => METHODE_LABEL[m] ?? m).join(', ')}.{' '}
-          {offen.includes('vektor') && offen.includes('hybrid')
-            ? 'Vektor- und Hybridsuche folgen im vollen Setup (pgvector); ihre Werte erscheinen hier, sobald sie gemessen sind.'
-            : `${offen.map((m) => METHODE_LABEL[m] ?? m).join(', ')} folgt im vollen Setup.`}
+          Bisher gemessen: {[...gemessen].map((m) => METHODE_LABEL[m] ?? m).join(', ')}. {folgen} im
+          vollen Setup (pgvector); die Werte erscheinen hier, sobald sie gemessen sind.
         </p>
       )}
 

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importGraph, nodeModule } from './import-graph.ts';
 
@@ -94,5 +94,28 @@ describe('api: Einstieg browser.ts (Paket-Export api/browser) ist browser-sicher
       ),
     );
     expect(verboten).toEqual([]);
+  });
+
+  it('lädt weder Aufnahmen noch Beispiele: die gehören nur auf den Demo-Weg', () => {
+    expect([...dateien].filter((d) => /\/domain\/(aufnahmen|beispiele)\./.test(d))).toEqual([]);
+  });
+});
+
+describe('web: Aufnahmen und Beispiele nur im Demo-Bundle', () => {
+  const WEB = resolve(import.meta.dirname, '../apps/web/src');
+  const dateien = (ordner: string): string[] =>
+    readdirSync(ordner, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? dateien(join(ordner, e.name))
+        : /\.tsx?$/.test(e.name)
+          ? [join(ordner, e.name)]
+          : [],
+    );
+
+  it('nur lib/demo-backend.ts (per dynamischem Import geladen) importiert das Paket api', () => {
+    const mitApi = dateien(WEB)
+      .filter((d) => /from ['"]api['"]/.test(readFileSync(d, 'utf8')))
+      .map((d) => relative(WEB, d));
+    expect(mitApi).toEqual(['lib/demo-backend.ts']);
   });
 });
