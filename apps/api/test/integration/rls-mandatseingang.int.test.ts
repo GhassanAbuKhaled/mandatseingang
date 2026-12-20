@@ -246,6 +246,8 @@ describe('anfragen', () => {
       { betreff: '     ', text: TEXT },
       { betreff: 'Gültiger Betreff', text: ' '.repeat(30) },
       { betreff: 'Gültiger Betreff', text: `kurz${' '.repeat(30)}` },
+      { betreff: 'Gültiger Betreff', text: '\n\t'.repeat(15) },
+      { betreff: '\n\nab\n\n', text: TEXT },
     ]) {
       const { error } = await als.mara.from('anfragen').insert(werte);
       expect(error?.code).toBe('23514');

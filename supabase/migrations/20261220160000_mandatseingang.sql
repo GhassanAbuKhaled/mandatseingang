@@ -45,8 +45,8 @@ create table public.anfragen (
   id uuid primary key default gen_random_uuid(),
   nummer text not null unique check (nummer ~ '^A-[0-9]{4}-[0-9]{4}$'),
   mandant_id uuid not null default auth.uid() references public.personen (id),
-  betreff text not null check (char_length(betreff) <= 200 and char_length(btrim(betreff)) >= 3),
-  text text not null check (char_length(text) <= 10000 and char_length(btrim(text)) >= 20),
+  betreff text not null check (char_length(betreff) <= 200 and char_length(regexp_replace(betreff, '^\s+|\s+$', '', 'g')) >= 3),
+  text text not null check (char_length(text) <= 10000 and char_length(regexp_replace(text, '^\s+|\s+$', '', 'g')) >= 20),
   unternehmen text check (char_length(unternehmen) <= 200),
   status text not null default 'neu'
     check (status in ('neu', 'in_pruefung', 'angenommen', 'abgelehnt', 'weitergeleitet')),
