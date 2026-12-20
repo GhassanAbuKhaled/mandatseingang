@@ -1,4 +1,4 @@
-# Von der Vorlage zum Produkt: Checkliste
+# Vom Prototyp zum Produkt: Checkliste
 
 Ein Prototyp zeigt, dass eine Idee funktioniert. Ein Produkt muss auch dann funktionieren, wenn etwas schiefgeht. Diese Liste nennt, was vor dem Livegang noch fehlt. Haken Sie nur ab, was wirklich erledigt und geprüft ist.
 
@@ -12,8 +12,8 @@ Ein Prototyp zeigt, dass eine Idee funktioniert. Ein Produkt muss auch dann funk
 
 ## Sicherheit
 
-- [ ] **Audit-Log.** Wer hat wann was gelesen oder geändert? Ohne Log lässt sich ein Vorfall nicht aufklären. Die Vorlage hat keines.
-- [ ] **Rate Limits.** Die API der Vorlage begrenzt keine Anfragen (nur Supabase Auth hat eigene Grenzen für Anmeldungen); ohne Grenze kosten KI-Aufrufe und Missbrauch unbegrenzt.
+- [ ] **Audit-Log.** Wer hat wann was gelesen oder geändert? Ohne Log lässt sich ein Vorfall nicht aufklären. Der Verlauf hält fest, wer eine Anfrage geöffnet und entschieden hat; wer was gelesen hat, protokolliert der Prototyp nicht.
+- [ ] **Rate Limits.** Die API begrenzt keine Anfragen (nur Supabase Auth hat eigene Grenzen für Anmeldungen); ohne Grenze kosten KI-Aufrufe und Missbrauch unbegrenzt.
 - [ ] **Content Security Policy (CSP).** Der Vertrags-Validator (ajv) kompiliert Schemas mit `new Function`. Läuft er im Browser (wie im Demo-Modus), braucht eine strikte CSP `unsafe-eval` oder vorab kompilierte Validatoren (ajv standalone).
 - [ ] **Penetrationstest.** Fremde Augen finden, was Tests und Reviews übersehen.
 - [ ] **Schlüssel rotieren.** Geheimnisse leben nicht ewig; planen Sie, wie Sie sie ohne Ausfall austauschen.
@@ -23,9 +23,19 @@ Ein Prototyp zeigt, dass eine Idee funktioniert. Ein Produkt muss auch dann funk
 
 ## Daten und Recht
 
-- [ ] **Pseudonymisierung vor jedem KI-Aufruf.** Namen und Kontaktdaten gehören nicht in Prompts an externe Anbieter.
+- [ ] **Mandatsgeheimnis bei KI-Anbietern (§ 203 StGB).** Anfragetexte unterliegen dem Mandatsgeheimnis. Ein externer KI-Anbieter, der sie verarbeitet, ist ein Dienstleister mit Zugang dazu. Vor dem ersten echten Aufruf braucht es deshalb einen Vertrag mit Verschwiegenheitspflicht (für Anwältinnen und Anwälte § 43e BRAO) und einen Auftragsverarbeitungsvertrag (siehe „AVV und DSFA“), mit geklärtem Serverstandort und geklärten Unterauftragnehmern. Geht das nicht, bleibt nur ein selbst betriebenes Modell ([ADR 0003](adr/0003-prompting-rag-oder-lora.md)).
+- [ ] **Pseudonymisierung vor jedem KI-Aufruf.** Namen und Kontaktdaten gehören nicht in Prompts an externe Anbieter. Im Prototyp geht der volle Anfragetext an die KI, samt Namen, Unterschrift und Unternehmen. Ein Schritt davor muss sie ersetzen, ohne die Prüfung zu brechen: Die Zitat-Prüfung vergleicht wörtlich mit dem Originaltext, Platzhalter in Zitaten müssen also zurückübersetzt werden.
 - [ ] **AVV und DSFA.** Mit jedem Dienstleister, der Daten verarbeitet, braucht es einen Auftragsverarbeitungsvertrag; bei hohem Risiko zusätzlich eine Datenschutz-Folgenabschätzung.
-- [ ] **Löschkonzept.** Daten dürfen nur so lange bleiben, wie es einen Grund gibt; legen Sie Fristen und den Löschweg fest, auch für Backups.
+- [ ] **Konfliktprüfung vor der Annahme.** Bevor die Kanzlei ein Mandat annimmt, muss feststehen, dass sie nicht schon die Gegenseite in derselben Sache berät oder vertritt (§ 43a Abs. 4 BRAO). Der Prototyp kennt keine Gegenseite und prüft das nicht; „Annehmen“ setzt hier nur Status und Einordnung.
+- [ ] **Fristenkontrolle bleibt beim Menschen.** Die Fristen im KI-Vorschlag sind Hinweise zum Prüfen, keine Fristenkontrolle: Ein Datum fehlt, wenn etwa Zustellung oder Absendung nicht im Text stehen, und es kann falsch berechnet sein. Fristen trägt eine Person in den Fristenkalender ein und überwacht sie. Kein KI-Datum wird automatisch eingetragen oder ersetzt eine Vorfrist.
+- [ ] **Aufbewahrung und Löschkonzept.** Daten dürfen nur so lange bleiben, wie es einen Grund gibt; legen Sie Fristen und den Löschweg fest, auch für Backups. Im Mandatseingang gehören dazu abgelehnte Anfragen, Triagen, Verlauf und jede exportierte Trainingsdatei, denn sie enthält die Anfragetexte. Für angenommene Mandate gilt die Aufbewahrung der Handakte (§ 50 BRAO).
+
+## Technik und Fachregeln
+
+- [ ] **Sammelabfragen statt Einzelabfragen.** Der Eingang liest Triage und Entscheidung je Anfrage einzeln nach, der Trainingsexport jede Anfrage einzeln (N+1). Für viele Anfragen braucht es eine View oder Funktion in der Datenbank, die alles in einer Abfrage liefert.
+- [ ] **Strengere Entscheidungsregeln auch im Server.** Die Oberfläche verlangt für „Annehmen“ einen verwendbaren KI-Vorschlag und für „Korrigieren“ beide Werte und eine Änderung. API und Datenbank nehmen weiterhin auch „Annehmen“ ohne Vorschlag und einen einzelnen Wert an; den fehlenden ergänzen sie aus dem KI-Vorschlag. Nach Review durch einen Menschen gehören die Regeln in `apps/api/src/domain/regeln.ts` und den Trigger der Entscheidungen.
+- [ ] **Ein Datum für „heute“.** Außerhalb der Demo rechnen „Stand“, „in N Tagen“ und der Zähler „Frist in höchstens 7 Tagen“ im Browser mit dem echten Datum, die Triage im Server dagegen mit `STICHTAG` (lokal 2026-12-20). Im Betrieb `STICHTAG` leer lassen oder beide Seiten aus derselben Quelle speisen.
+- [ ] **Web-App aufteilen.** Der Haupt-Chunk ist größer als 500 kB, Vite warnt beim Build. Seiten per `import()` nachladen.
 
 ## Siehe auch
 
