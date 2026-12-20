@@ -52,6 +52,26 @@ describe('validateResponse', () => {
     const body = { type: 'about:blank', title: 'Ungültige Anfrage', status: 400 };
     expect(v.validateResponse('createNotiz', 400, body)).toEqual({ ok: true });
   });
+  describe('formats', () => {
+    const notiz = {
+      id: '3f2b8c1e-5d4a-4c8e-9b1a-2e7d6f5a4b3c',
+      besitzerId: '7a1c9e2d-0b3f-4a5d-8c6e-1f2a3b4c5d6e',
+      titel: 'A',
+      inhalt: '',
+      erstelltAm: '2026-12-20T10:00:00Z',
+    };
+    it('accepts valid uuid and date-time', () => {
+      expect(v.validateResponse('createNotiz', 201, notiz)).toEqual({ ok: true });
+    });
+    it('rejects a bad uuid', () => {
+      expect(v.validateResponse('createNotiz', 201, { ...notiz, besitzerId: 'x' }).ok).toBe(false);
+    });
+    it('rejects a bad date-time', () => {
+      expect(v.validateResponse('createNotiz', 201, { ...notiz, erstelltAm: 'gestern' }).ok).toBe(
+        false,
+      );
+    });
+  });
   it('checks health', () => {
     expect(v.validateResponse('health', 200, { status: 'ok', ki: 'mock' })).toEqual({ ok: true });
     expect(v.validateResponse('health', 200, { status: 'ok' }).ok).toBe(false);
