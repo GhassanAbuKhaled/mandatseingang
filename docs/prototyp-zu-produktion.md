@@ -14,6 +14,7 @@ Ein Prototyp zeigt, dass eine Idee funktioniert. Ein Produkt muss auch dann funk
 
 - [ ] **Audit-Log.** Wer hat wann was gelesen oder geändert? Ohne Log lässt sich ein Vorfall nicht aufklären. Die Vorlage hat keines.
 - [ ] **Rate Limits.** Die API der Vorlage begrenzt keine Anfragen (nur Supabase Auth hat eigene Grenzen für Anmeldungen); ohne Grenze kosten KI-Aufrufe und Missbrauch unbegrenzt.
+- [ ] **Content Security Policy (CSP).** Der Vertrags-Validator (ajv) kompiliert Schemas mit `new Function`. Läuft er im Browser (wie im Demo-Modus), braucht eine strikte CSP `unsafe-eval` oder vorab kompilierte Validatoren (ajv standalone).
 - [ ] **Penetrationstest.** Fremde Augen finden, was Tests und Reviews übersehen.
 - [ ] **Schlüssel rotieren.** Geheimnisse leben nicht ewig; planen Sie, wie Sie sie ohne Ausfall austauschen.
 - [ ] **Abhängigkeiten aktuell halten.** Bekannte Lücken in Paketen sind der häufigste Einstieg; automatische Updates mit Tests fangen sie ab.
