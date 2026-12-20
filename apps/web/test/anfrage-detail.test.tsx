@@ -181,6 +181,48 @@ describe('Anfrage-Detail (Kanzlei)', () => {
     });
   });
 
+  it('Korrigieren offen, dann „Erneut versuchen“: neues Formular mit dem neuen Vorschlag, beide Werte gehen mit', async () => {
+    const id = await idVon(recordingBackend().backend, BETREFF);
+    let patchAktiv = true;
+    const { backend, requests, roh } = mitTriage(id, ungueltig, () => patchAktiv);
+    renderApp(`/anfrage/${id}`, sitzungAls(backend, partner));
+    const ki = await screen.findByRole('region', { name: 'KI-Vorschlag' });
+    await within(ki).findByRole('heading', { name: 'KI-Vorschlag nicht verwendbar' });
+
+    // Formular offen, solange der Vorschlag nicht verwendbar ist: beide Felder leer.
+    let panel = screen.getByRole('region', { name: 'Entscheidung' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigieren' }));
+    expect(within(panel).getByRole('combobox', { name: 'Rechtsgebiet' })).toHaveValue('');
+    expect(within(panel).getByRole('combobox', { name: 'Dringlichkeit' })).toHaveValue('');
+
+    patchAktiv = false;
+    await userEvent.click(within(ki).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByText('Antwortformat gültig')).toBeInTheDocument();
+    const { data } = await apiAls(roh, partner).GET('/anfragen/{id}', {
+      params: { path: { id } },
+    });
+    const neu = data!.triage!;
+
+    // Neuer Vorschlag → das Entscheidungsformular beginnt neu (kein halb leeres Formular).
+    panel = screen.getByRole('region', { name: 'Entscheidung' });
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Korrigieren' }));
+    const rechtsgebiet = within(panel).getByRole('combobox', { name: 'Rechtsgebiet' });
+    expect(rechtsgebiet).toHaveValue(neu.rechtsgebiet);
+    expect(within(panel).getByRole('combobox', { name: 'Dringlichkeit' })).toHaveValue(
+      neu.dringlichkeit,
+    );
+    const anderes = neu.rechtsgebiet === 'arbeitsrecht' ? 'energierecht' : 'arbeitsrecht';
+    await userEvent.selectOptions(rechtsgebiet, anderes);
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigiert annehmen' }));
+    expect(await within(panel).findByText('Korrigiert und angenommen')).toBeInTheDocument();
+    const gesendet = requests.filter((r) => route(r) === `POST /api/anfragen/${id}/entscheidungen`);
+    expect(await gesendet[0]!.json()).toEqual({
+      aktion: 'korrigieren',
+      rechtsgebiet: anderes,
+      dringlichkeit: neu.dringlichkeit,
+    });
+  });
+
   it('öffnet die Anfrage beim Laden genau einmal (auch im StrictMode)', async () => {
     const { backend, requests } = recordingBackend();
     const id = await idVon(backend, BETREFF);

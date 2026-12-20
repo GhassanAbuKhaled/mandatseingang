@@ -41,9 +41,8 @@ const ERSTES_FELD: Record<Modus, Feld> = {
   ablehnen: 'begruendung',
 };
 
-/** Ohne verwendbaren KI-Vorschlag ordnet die Person selbst ein: beide Werte sind nötig. */
-export const REGEL_OHNE_KI =
-  'Ohne verwendbaren KI-Vorschlag sind Rechtsgebiet und Dringlichkeit nötig.';
+/** Solange ein Feld „Bitte wählen“ zeigt, geht keine Korrektur raus (beide Werte sind Pflicht). */
+export const BEIDE_WAEHLEN = 'Wählen Sie Rechtsgebiet und Dringlichkeit aus.';
 export const ANNEHMEN_OHNE_KI =
   'Ohne verwendbaren KI-Vorschlag gibt es nichts anzunehmen. Ordnen Sie die Anfrage über „Korrigieren“ selbst ein.';
 export const KORRIGIEREN_UNVERAENDERT =
@@ -53,8 +52,10 @@ export const KORRIGIEREN_UNVERAENDERT =
  * Entscheidung der Kanzlei: annehmen, korrigieren, weiterleiten (nur Partnerin), ablehnen (mit
  * Begründung). Die Regeln prüft vor dem Senden dieselbe Funktion wie der Server; Meldungen des
  * Servers (Regel, 409) erscheinen wörtlich. Strenger als der Server: Ohne verwendbaren
- * KI-Vorschlag gibt es kein „Annehmen“, und „Korrigieren“ braucht dann beide Werte; mit
- * Vorschlag sendet „Korrigieren“ erst, wenn sich ein Wert geändert hat.
+ * KI-Vorschlag gibt es kein „Annehmen“. Eine Korrektur sendet immer *beide* Werte genau so, wie
+ * sie angezeigt werden: gesperrt, solange ein Feld „Bitte wählen“ zeigt oder (mit Vorschlag)
+ * nichts geändert ist. Die Detailseite gibt dem Panel die Triage als `key`: Ein neuer Vorschlag
+ * startet das Formular neu.
  */
 export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   const titelId = useId();
@@ -65,21 +66,24 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
   const [meldung, setMeldung] = useState<string | null>(null);
   const [feldFehler, setFeldFehler] = useState<{ feld: Feld; text: string } | null>(null);
   const ki = anfrage.triage?.gueltig ? anfrage.triage : undefined;
-  // Werte des Formulars; beim Öffnen von „Korrigieren“ aus dem *aktuellen* KI-Vorschlag gesetzt
-  // (der kann sich nach „Erneut versuchen“ geändert haben, ohne dass das Panel neu startet).
+  // Werte des Formulars; beim Öffnen von „Korrigieren“ aus dem KI-Vorschlag gesetzt.
   const [rechtsgebiet, setRechtsgebiet] = useState<Rechtsgebiet | ''>('');
   const [dringlichkeit, setDringlichkeit] = useState<Dringlichkeit | ''>('');
   const [begruendung, setBegruendung] = useState('');
   const [an, setAn] = useState('');
   const felder = useRef<Partial<Record<Feld, HTMLSelectElement | HTMLTextAreaElement | null>>>({});
   const annehmenGrundId = useId();
-  const unveraendertId = useId();
-  // Korrigieren ohne Änderung wäre ein Annehmen: erst senden, wenn ein Wert abweicht.
-  const unveraendert =
-    modus === 'korrigieren' &&
-    !!ki &&
-    rechtsgebiet === ki.rechtsgebiet &&
-    dringlichkeit === ki.dringlichkeit;
+  const sperrGrundId = useId();
+  // Warum „Korrigiert annehmen“ gesperrt ist: ein Feld ohne Wert (dann ginge er nicht mit, und der
+  // Server nähme stillschweigend den KI-Wert) oder keine Änderung (das wäre ein Annehmen).
+  const sperrGrund =
+    modus !== 'korrigieren'
+      ? null
+      : !rechtsgebiet || !dringlichkeit
+        ? BEIDE_WAEHLEN
+        : ki && rechtsgebiet === ki.rechtsgebiet && dringlichkeit === ki.dringlichkeit
+          ? KORRIGIEREN_UNVERAENDERT
+          : null;
   const ausloeser = useRef<Partial<Record<Modus, HTMLButtonElement | null>>>({});
   const ergebnisRef = useRef<HTMLDivElement>(null);
 
@@ -179,18 +183,9 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
         'begruendung',
       );
     } else if (modus === 'korrigieren') {
-      if (unveraendert) return;
-      if (!ki && !rechtsgebiet) return fehlerAm('rechtsgebiet', REGEL_OHNE_KI);
-      if (!ki && !dringlichkeit) return fehlerAm('dringlichkeit', REGEL_OHNE_KI);
-      // Beide Werte so, wie sie zu sehen sind (nicht nur die geänderten).
-      entscheide(
-        {
-          aktion: 'korrigieren',
-          ...(rechtsgebiet && { rechtsgebiet }),
-          ...(dringlichkeit && { dringlichkeit }),
-        },
-        'rechtsgebiet',
-      );
+      // Immer beide Werte, so wie sie zu sehen sind; ohne beide (oder ohne Änderung) nichts.
+      if (sperrGrund || !rechtsgebiet || !dringlichkeit) return;
+      entscheide({ aktion: 'korrigieren', rechtsgebiet, dringlichkeit }, 'rechtsgebiet');
     } else if (modus === 'weiterleiten') {
       if (!anGewaehlt) return fehlerAm('an', REGEL_WEITERLEITEN);
       entscheide({ aktion: 'weiterleiten', an: anGewaehlt }, 'an');
@@ -392,9 +387,9 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
             </Field>
           )}
 
-          {unveraendert && (
-            <p id={unveraendertId} className="m-0 text-[13px] leading-normal text-ink-2">
-              {KORRIGIEREN_UNVERAENDERT}
+          {sperrGrund && (
+            <p id={sperrGrundId} className="m-0 text-[13px] leading-normal text-ink-2">
+              {sperrGrund}
             </p>
           )}
           <div className="flex gap-2.5">
@@ -402,8 +397,8 @@ export function EntscheidungPanel({ anfrage }: { anfrage: AnfrageDetail }) {
               type="submit"
               variant={modus === 'ablehnen' ? 'danger-solid' : 'primary'}
               className="flex-1"
-              disabled={sendet || unveraendert}
-              aria-describedby={unveraendert ? unveraendertId : undefined}
+              disabled={sendet || !!sperrGrund}
+              aria-describedby={sperrGrund ? sperrGrundId : undefined}
             >
               {modus === 'korrigieren'
                 ? 'Korrigiert annehmen'

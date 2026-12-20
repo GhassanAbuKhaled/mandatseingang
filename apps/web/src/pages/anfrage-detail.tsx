@@ -145,7 +145,8 @@ export function AnfrageDetailSeite() {
         </div>
 
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-5">
-          <EntscheidungPanel key={anfrage.id} anfrage={anfrage} />
+          {/* Neuer KI-Vorschlag (andere Triage) → Entscheidungsformular beginnt neu. */}
+          <EntscheidungPanel key={`${anfrage.id}:${triage?.id ?? 'ohne'}`} anfrage={anfrage} />
           {triage && (
             <QuellenPanel triage={triage} suchtext={`${anfrage.betreff}\n${anfrage.text}`} />
           )}

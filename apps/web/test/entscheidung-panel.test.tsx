@@ -139,7 +139,7 @@ describe('Entscheidung', () => {
     });
   });
 
-  it('ohne verwendbaren KI-Vorschlag: Annehmen gesperrt, Korrigieren braucht beide Werte', async () => {
+  it('ohne verwendbaren KI-Vorschlag: Annehmen gesperrt, Korrigieren erst mit beiden Werten', async () => {
     const { panel, entscheidungen } = await oeffneAls(sachbearbeitung, { ohneKi: true });
     const annehmen = within(panel).getByRole('button', { name: 'Annehmen' });
     expect(annehmen).toBeDisabled();
@@ -150,24 +150,47 @@ describe('Entscheidung', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Korrigieren' }));
     const rechtsgebiet = within(panel).getByRole('combobox', { name: 'Rechtsgebiet' });
     const dringlichkeit = within(panel).getByRole('combobox', { name: 'Dringlichkeit' });
+    const senden = within(panel).getByRole('button', { name: 'Korrigiert annehmen' });
+    const grund = 'Wählen Sie Rechtsgebiet und Dringlichkeit aus.';
     expect(rechtsgebiet).toHaveValue('');
     expect(dringlichkeit).toHaveValue('');
+    expect(senden).toBeDisabled();
+    expect(senden).toHaveAccessibleDescription(grund);
+
+    // Solange ein Feld „Bitte wählen“ zeigt, geht nichts raus.
     await userEvent.selectOptions(rechtsgebiet, 'Arbeitsrecht');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigiert annehmen' }));
-    const regel = 'Ohne verwendbaren KI-Vorschlag sind Rechtsgebiet und Dringlichkeit nötig.';
-    expect(within(panel).getByText(regel)).toBeInTheDocument();
-    expect(dringlichkeit).toHaveAttribute('aria-invalid', 'true');
-    expect(dringlichkeit).toHaveFocus();
+    expect(senden).toBeDisabled();
+    expect(senden).toHaveAccessibleDescription(grund);
     expect(entscheidungen()).toHaveLength(0);
 
     await userEvent.selectOptions(dringlichkeit, 'Niedrig');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigiert annehmen' }));
+    expect(senden).toBeEnabled();
+    await userEvent.click(senden);
     expect(await within(panel).findByText('Korrigiert und angenommen')).toBeInTheDocument();
     expect(await entscheidungen()[0]!.json()).toEqual({
       aktion: 'korrigieren',
       rechtsgebiet: 'arbeitsrecht',
       dringlichkeit: 'niedrig',
     });
+  });
+
+  it('Korrigieren sendet immer beide Werte genau so, wie sie angezeigt werden', async () => {
+    const { panel, entscheidungen } = await oeffneAls(sachbearbeitung);
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigieren' }));
+    const rechtsgebiet = within(panel).getByRole('combobox', { name: 'Rechtsgebiet' });
+    const dringlichkeit = within(panel).getByRole('combobox', { name: 'Dringlichkeit' });
+    // Nur die Dringlichkeit ändern; das Rechtsgebiet bleibt beim angezeigten KI-Wert.
+    await userEvent.selectOptions(dringlichkeit, 'Mittel');
+    const angezeigt = {
+      rechtsgebiet: (rechtsgebiet as HTMLSelectElement).value,
+      dringlichkeit: (dringlichkeit as HTMLSelectElement).value,
+    };
+    await userEvent.click(within(panel).getByRole('button', { name: 'Korrigiert annehmen' }));
+    expect(await within(panel).findByText('Korrigiert und angenommen')).toBeInTheDocument();
+    const body = (await entscheidungen()[0]!.json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['aktion', 'dringlichkeit', 'rechtsgebiet']);
+    expect(body).toEqual({ aktion: 'korrigieren', ...angezeigt });
+    expect(angezeigt).toEqual({ rechtsgebiet: 'vergaberecht', dringlichkeit: 'mittel' });
   });
 
   it('409: zeigt „Diese Anfrage ist bereits entschieden.“ und lädt den neuen Stand', async () => {
