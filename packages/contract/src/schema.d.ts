@@ -192,8 +192,9 @@ export interface paths {
         };
         /**
          * Trainingsdaten exportieren
-         * @description Nur Kanzlei. Eine JSON-Zeile je Entscheidung (Anfrage, KI-Vorschlag, Entscheidung,
-         *     Vorher/Nachher), pseudonymisiert.
+         * @description Nur Partner:in. Eine JSON-Zeile je angenommener oder korrigierter Anfrage mit gültigem
+         *     KI-Vorschlag (Anfrage, Einordnung der Kanzlei, KI-Vorschlag in `meta`). Der Anfragetext
+         *     steht im Wortlaut, nicht pseudonymisiert.
          */
         get: operations["exportTraining"];
         put?: never;

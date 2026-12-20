@@ -231,8 +231,9 @@ paths:
       operationId: exportTraining
       summary: Trainingsdaten exportieren
       description: |
-        Nur Kanzlei. Eine JSON-Zeile je Entscheidung (Anfrage, KI-Vorschlag, Entscheidung,
-        Vorher/Nachher), pseudonymisiert.
+        Nur Partner:in. Eine JSON-Zeile je angenommener oder korrigierter Anfrage mit gültigem
+        KI-Vorschlag (Anfrage, Einordnung der Kanzlei, KI-Vorschlag in `meta`). Der Anfragetext
+        steht im Wortlaut, nicht pseudonymisiert.
       responses:
         '200':
           description: JSON Lines.

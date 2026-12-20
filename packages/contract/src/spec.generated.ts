@@ -329,7 +329,7 @@ export const spec = {
       "get": {
         "operationId": "exportTraining",
         "summary": "Trainingsdaten exportieren",
-        "description": "Nur Kanzlei. Eine JSON-Zeile je Entscheidung (Anfrage, KI-Vorschlag, Entscheidung,\nVorher/Nachher), pseudonymisiert.\n",
+        "description": "Nur Partner:in. Eine JSON-Zeile je angenommener oder korrigierter Anfrage mit gültigem\nKI-Vorschlag (Anfrage, Einordnung der Kanzlei, KI-Vorschlag in `meta`). Der Anfragetext\nsteht im Wortlaut, nicht pseudonymisiert.\n",
         "responses": {
           "200": {
             "description": "JSON Lines.",
