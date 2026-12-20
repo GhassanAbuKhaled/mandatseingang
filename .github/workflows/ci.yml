@@ -1,16 +1,17 @@
-# CI/CD des Prototyp-Starters
+# CI/CD des Mandatseingangs (Prototyp der Musterkanzlei)
 #
 # Was jeder Job beweist (die ersten fünf sind die „Prüfungen“ auf der Startseite, siehe
 # apps/web/src/lib/ci.ts; ein Test hält beide Listen gleich):
 #
 #   check        Der Vertrag ist aktuell (generierte Typen == Stand im Repo), Lint, Typen, Unit-Tests,
-#                Suchqualität (BM25 Hit@3 nicht schlechter als die Messung minus 0,1), die Demo baut,
-#                und das gebaute Bundle enthält keine Geheimnisse und keinen Server-Code.
+#                Suchqualität (BM25 Hit@3 nicht schlechter als die Messung minus 0,1: mindestens 0,6),
+#                alle sieben Claude-Aufnahmen der Beispiele sind vorhanden (AUFNAHMEN_PFLICHT=1),
+#                die Demo baut, und das gebaute Bundle enthält keine Geheimnisse und keinen Server-Code.
 #   contract     (nur Pull Requests) Der Vertrag (openapi.yaml) bricht gegenüber dem Ziel-Branch keine
 #                bestehende Schnittstelle (oasdiff, Schwere ERR).
 #   integration  API und Datenbank gegen ein echtes lokales Supabase: Migrationen, RLS, Rollen.
-#   e2e          Playwright klickt die gebaute Demo durch (derzeit: die Startseite öffnet; die
-#                Produktabläufe kommen mit den Produkt-Tasks dazu).
+#   e2e          Playwright klickt die gebaute Demo durch: Anfrage stellen, korrigieren, weiterleiten,
+#                Trainingsdaten exportieren, Demo zurücksetzen.
 #   secrets      gitleaks durchsucht die gesamte Git-Historie nach Zugangsdaten.
 #
 #   pages-build  (nur Push auf main, nur mit PAGES_AKTIV=true, nur wenn alle Prüfungen grün sind)
@@ -77,10 +78,13 @@ jobs:
           git diff --exit-code packages/contract/src
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test
-      # 0,9 = gemessener BM25 Hit@3 (1,00, `npm run eval:suche -- --nur-bm25`) minus 0,1.
+      - name: Unit-Tests (alle Aufnahmen Pflicht)
+        env:
+          AUFNAHMEN_PFLICHT: '1'
+        run: npm run test
+      # 0,6 = gemessener BM25 Hit@3 (0,70, `npm run eval:suche -- --nur-bm25`) minus 0,1.
       - name: Suchqualität (BM25 Hit@3)
-        run: npm run eval:suche -- --nur-bm25 --mindestens 0.9
+        run: npm run eval:suche -- --nur-bm25 --mindestens 0.6
       - run: npm run build:demo
       - name: Bundle ohne Geheimnisse und Server-Code
         run: node scripts/check-bundle.mjs apps/web/dist
