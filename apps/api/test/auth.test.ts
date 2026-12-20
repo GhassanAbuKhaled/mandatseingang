@@ -2,7 +2,7 @@ import { MockProvider } from '@plattform/ai';
 import { describe, expect, it } from 'vitest';
 import { createDemoAuth, DEMO_USERS } from '../src/index.ts';
 import type { AuthUser } from '@plattform/auth';
-import { bearer, expectContract, makeApp, mara, paula, sven } from './helpers.ts';
+import { bearer, erika, expectContract, jonas, makeApp, mara, paula, sven } from './helpers.ts';
 
 describe('Anmeldung', () => {
   it('ohne Header: 401', async () => {
@@ -47,7 +47,13 @@ describe('Anmeldung', () => {
     expect(await expectContract(res, 'health')).toEqual({ status: 'ok', ki: 'mock' });
   });
 
-  it.each([mara, sven, paula])('/api/me liefert $name', async (user) => {
+  it.each([
+    [mara, 'Musterwerke GmbH'],
+    [sven, undefined],
+    [paula, undefined],
+    [erika, 'Beispiel Logistik AG'],
+    [jonas, undefined],
+  ])('/api/me liefert $name (Unternehmen nur für Mandant:innen mit Firma)', async (user, firma) => {
     const { app } = makeApp();
     const res = await app.request('/api/me', { headers: bearer(user) });
     expect(res.status).toBe(200);
@@ -56,6 +62,7 @@ describe('Anmeldung', () => {
       email: user.email,
       name: user.name,
       rolle: user.role,
+      ...(firma && { unternehmen: firma }),
     });
   });
 

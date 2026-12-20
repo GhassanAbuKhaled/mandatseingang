@@ -2,11 +2,13 @@ import { spec, type components } from '@plattform/contract';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   AKTION_LABEL,
+  AKTIONEN,
   DRINGLICHKEIT_LABEL,
   DRINGLICHKEITEN,
   RECHTSGEBIET_LABEL,
   RECHTSGEBIETE,
   STATUS_LABEL,
+  STATUS_WERTE,
   type Aktion,
   type Dringlichkeit,
   type Rechtsgebiet,
@@ -25,11 +27,15 @@ describe('Domänentypen', () => {
     expectTypeOf<Aktion>().toEqualTypeOf<Schemas['Aktion']>();
     expectTypeOf<(typeof RECHTSGEBIETE)[number]>().toEqualTypeOf<Schemas['Rechtsgebiet']>();
     expectTypeOf<(typeof DRINGLICHKEITEN)[number]>().toEqualTypeOf<Schemas['Dringlichkeit']>();
+    expectTypeOf<(typeof STATUS_WERTE)[number]>().toEqualTypeOf<Schemas['Status']>();
+    expectTypeOf<(typeof AKTIONEN)[number]>().toEqualTypeOf<Schemas['Aktion']>();
   });
 
   it('Listen in der Reihenfolge des Vertrags (sie bestimmt auch den Gleichstand im Testmodus)', () => {
     expect(RECHTSGEBIETE).toEqual(vertragsEnum('Rechtsgebiet'));
     expect(DRINGLICHKEITEN).toEqual(vertragsEnum('Dringlichkeit'));
+    expect(STATUS_WERTE).toEqual(vertragsEnum('Status'));
+    expect(AKTIONEN).toEqual(vertragsEnum('Aktion'));
   });
 
   it('deutsche Bezeichnungen für jeden Wert', () => {

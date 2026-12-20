@@ -1,54 +1,95 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryStore, type MemoryState } from '../src/index.ts';
+import type { TriageErgebnis } from '../src/domain/triage.ts';
+import {
+  createMemoryStore,
+  DEFAULT_SEED,
+  KonfliktError,
+  type MemoryState,
+  type Store,
+} from '../src/index.ts';
+import { erika, mara, paula, sven } from './helpers.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
-const seed: MemoryState = { version: 1 };
+const ctx = { now: () => new Date('2026-12-20T09:30:00+01:00') };
+const leer: MemoryState = structuredClone(DEFAULT_SEED);
 
-describe('Memory-Store', () => {
-  it('startet ohne Angaben mit dem leeren Seed', () => {
-    expect(createMemoryStore().state()).toEqual({ version: 1 });
+const ungueltig: TriageErgebnis = {
+  gueltig: false,
+  fehler: ['Anbieter nicht erreichbar: aus'],
+  treffer: [],
+  versuche: 2,
+  pruefungen: {
+    formatGueltig: false,
+    zitate: { woertlich: 0, gesamt: 0 },
+    quellen: { ausSuche: 0, gesamt: 0 },
+  },
+};
+
+const eingang = { betreff: 'Frage zum Vertrag', text: 'Eine Frage zu unserem Liefervertrag.' };
+
+function speicher(state?: unknown) {
+  const memory = createMemoryStore(
+    state === undefined ? {} : { persistence: { load: () => state, save() {} } },
+  );
+  const als = (user: Parameters<typeof memory.forUser>[0]): Store => memory.forUser(user, '', ctx);
+  return { memory, als };
+}
+
+describe('Memory-Store: Zustand und Speicherung', () => {
+  it('startet ohne Angaben leer: Version 2, Nummern ab 136', () => {
+    const { memory } = speicher();
+    expect(memory.state()).toEqual(leer);
+    expect(DEFAULT_SEED).toMatchObject({ version: 2, naechsteNummer: 136, anfragen: [] });
+    expect(memory.restored).toBe(false);
   });
 
   it('fällt zurück auf den Seed, wenn load() eine Ausnahme wirft', () => {
     const store = createMemoryStore({
-      seed,
-      persistence: {
-        load: () => JSON.parse('{kaputt'),
-        save() {},
-      },
+      persistence: { load: () => JSON.parse('{kaputt'), save() {} },
     });
-    expect(store.state()).toEqual(seed);
+    expect(store.state()).toEqual(leer);
+    expect(store.restored).toBe(false);
   });
 
-  it.each([['{kaputt'], [{ version: 0 }], [null], [42]])(
-    'fällt bei ungültigen gespeicherten Daten (%j) auf den Seed zurück',
-    (stored) => {
-      const store = createMemoryStore({ seed, persistence: { load: () => stored, save() {} } });
-      expect(store.state()).toEqual(seed);
-    },
-  );
-
-  it('lädt gültige gespeicherte Daten', () => {
-    const store = createMemoryStore({
-      seed,
-      persistence: { load: () => ({ version: 1 }), save() {} },
-    });
-    expect(store.state()).toEqual({ version: 1 });
+  it.each([
+    ['Text', '{kaputt'],
+    ['alte Version', { version: 1 }],
+    ['null', null],
+    ['Zahl', 42],
+    ['Anfrage ohne Felder', { ...leer, anfragen: [{ id: 'x' }] }],
+    ['Liste ist keine Liste', { ...leer, triagen: 'x' }],
+    ['unbekannter Status', { ...leer, anfragen: [{ ...anfrageRoh(), status: 'erledigt' }] }],
+  ])('verwirft ungültige gespeicherte Daten (%s) und startet mit dem Seed', (_name, stored) => {
+    const { memory } = speicher(stored);
+    expect(memory.state()).toEqual(leer);
+    expect(memory.restored).toBe(false);
   });
 
-  it('speichert bei reset() und warnt bei Speicherfehlern nur einmal', () => {
+  it('lädt gültige gespeicherte Daten', async () => {
+    const gespeichert: MemoryState[] = [];
+    const erster = createMemoryStore({
+      persistence: { load: () => undefined, save: (s) => gespeichert.push(s) },
+    });
+    await erster.forUser(mara, '', ctx).anfragen.create(mara.id, eingang);
+    const zustand = JSON.parse(JSON.stringify(gespeichert.at(-1))) as unknown;
+    const { memory, als } = speicher(zustand);
+    expect(memory.restored).toBe(true);
+    expect(memory.state()).toEqual(erster.state());
+    expect((await als(sven).anfragen.list({ alle: true, mandantId: sven.id })).length).toBe(1);
+  });
+
+  it('speichert bei reset() und persist(); warnt bei Speicherfehlern nur einmal', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const saved: MemoryState[] = [];
-    const ok = createMemoryStore({
-      seed,
-      persistence: { load: () => null, save: (s) => saved.push(s) },
-    });
+    const ok = createMemoryStore({ persistence: { load: () => null, save: (s) => saved.push(s) } });
+    await ok.forUser(mara, '', ctx).anfragen.create(mara.id, eingang);
     ok.reset();
-    expect(saved.at(-1)).toEqual(seed);
+    expect(saved.at(-1)).toEqual(leer);
+    ok.persist();
+    expect(saved).toHaveLength(3);
 
     const kaputt = createMemoryStore({
-      seed,
       persistence: {
         load: () => null,
         save: () => {
@@ -60,4 +101,178 @@ describe('Memory-Store', () => {
     kaputt.reset();
     expect(warn).toHaveBeenCalledOnce();
   });
+
+  it('vergibt stabile Kennungen und Nummern (gleicher Ablauf → gleiche Adressen)', async () => {
+    const ids = async () => {
+      const { als } = speicher();
+      const a = await als(mara).anfragen.create(mara.id, eingang);
+      const b = await als(erika).anfragen.create(erika.id, eingang);
+      return [a.id, a.nummer, b.id, b.nummer];
+    };
+    const erste = await ids();
+    expect(erste).toEqual(await ids());
+    expect(erste[1]).toBe('A-2026-0136');
+    expect(erste[3]).toBe('A-2026-0137');
+    expect(erste[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
 });
+
+describe('Memory-Store: Status und Verlauf', () => {
+  it('Triage ändert den Status nicht; Öffnen setzt in_pruefung, je Person ein Verlaufseintrag', async () => {
+    const { als } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await als(mara).triagen.save(a.id, ungueltig);
+    expect((await als(sven).anfragen.get(a.id))?.status).toBe('neu');
+
+    await als(sven).anfragen.oeffnen(a.id, sven.id);
+    await als(sven).anfragen.oeffnen(a.id, sven.id);
+    const geoeffnet = await als(paula).anfragen.oeffnen(a.id, paula.id);
+    expect(geoeffnet).toMatchObject({ status: 'in_pruefung', geoeffnetVon: sven.id });
+    expect((await als(sven).verlauf.list(a.id)).map((v) => [v.art, v.personId])).toEqual([
+      ['eingegangen', mara.id],
+      ['triage', null],
+      ['geoeffnet', sven.id],
+      ['geoeffnet', paula.id],
+    ]);
+    expect(await als(sven).anfragen.oeffnen('unbekannt', sven.id)).toBeNull();
+  });
+
+  it('Entscheidungen sind atomar: zwei gleichzeitige → eine gespeichert, eine KonfliktError', async () => {
+    const { als } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    const basis = {
+      anfrageId: a.id,
+      rechtsgebiet: null,
+      dringlichkeit: null,
+      an: null,
+      vorher: { rechtsgebiet: null, dringlichkeit: null },
+    };
+    const ergebnisse = await Promise.allSettled([
+      als(sven).entscheidungen.create({
+        ...basis,
+        aktion: 'annehmen',
+        begruendung: null,
+        entschiedenVon: sven.id,
+      }),
+      als(paula).entscheidungen.create({
+        ...basis,
+        aktion: 'ablehnen',
+        begruendung: 'nein',
+        entschiedenVon: paula.id,
+      }),
+    ]);
+    expect(ergebnisse.map((e) => e.status)).toEqual(['fulfilled', 'rejected']);
+    const fehler = (ergebnisse[1] as PromiseRejectedResult).reason as Error;
+    expect(fehler).toBeInstanceOf(KonfliktError);
+    expect(fehler.message).toBe('Diese Anfrage ist bereits entschieden.');
+    expect(await als(paula).entscheidungen.list(a.id)).toHaveLength(1);
+    expect((await als(paula).anfragen.get(a.id))?.status).toBe('angenommen');
+  });
+
+  it('Weiterleiten setzt zugewiesenAn; entschiedene Anfragen öffnen ändert nichts', async () => {
+    const { als } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await als(paula).entscheidungen.create({
+      anfrageId: a.id,
+      aktion: 'weiterleiten',
+      rechtsgebiet: null,
+      dringlichkeit: null,
+      begruendung: null,
+      an: sven.id,
+      entschiedenVon: paula.id,
+      vorher: { rechtsgebiet: null, dringlichkeit: null },
+    });
+    expect(await als(sven).anfragen.oeffnen(a.id, sven.id)).toMatchObject({
+      status: 'weitergeleitet',
+      zugewiesenAn: sven.id,
+      geoeffnetVon: null,
+    });
+    expect((await als(sven).verlauf.list(a.id)).map((v) => v.art)).toEqual([
+      'eingegangen',
+      'entschieden',
+    ]);
+  });
+});
+
+describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)', () => {
+  it('Mandantin: nur eigene Anfragen, keine Triage, Entscheidungen oder Verlauf, nur sich selbst als Person', async () => {
+    const { als } = speicher();
+    const eigen = await als(mara).anfragen.create(mara.id, eingang);
+    const fremd = await als(erika).anfragen.create(erika.id, eingang);
+    await als(mara).triagen.save(eigen.id, ungueltig);
+    const m = als(mara);
+    expect((await m.anfragen.list({ alle: true, mandantId: mara.id })).map((a) => a.id)).toEqual([
+      eigen.id,
+    ]);
+    expect((await m.anfragen.list({ alle: false, mandantId: erika.id })).map((a) => a.id)).toEqual(
+      [],
+    );
+    expect(await m.anfragen.get(fremd.id)).toBeNull();
+    expect(await m.triagen.current(eigen.id)).toBeNull();
+    expect(await m.verlauf.list(eigen.id)).toEqual([]);
+    expect(await m.entscheidungen.listAll()).toEqual([]);
+    expect((await m.personen.list()).map((p) => p.id)).toEqual([mara.id]);
+    expect(await m.personen.get(sven.id)).toBeNull();
+    expect(await m.personen.get(mara.id)).toMatchObject({ unternehmen: 'Musterwerke GmbH' });
+    expect(await als(sven).triagen.current(eigen.id)).toMatchObject({ gueltig: false });
+  });
+
+  it('verbotene Schreibzugriffe werfen (die Routen lassen sie gar nicht erst zu)', async () => {
+    const { als } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    const entscheidung = {
+      anfrageId: a.id,
+      rechtsgebiet: null,
+      dringlichkeit: null,
+      begruendung: null,
+      an: null,
+      vorher: { rechtsgebiet: null, dringlichkeit: null },
+    } as const;
+    await expect(als(sven).anfragen.create(sven.id, eingang)).rejects.toThrow(/Keine Berechtigung/);
+    await expect(als(mara).anfragen.create(erika.id, eingang)).rejects.toThrow(
+      /Keine Berechtigung/,
+    );
+    await expect(als(erika).triagen.save(a.id, ungueltig)).rejects.toThrow(/Keine Berechtigung/);
+    await expect(als(mara).anfragen.oeffnen(a.id, mara.id)).rejects.toThrow(/Keine Berechtigung/);
+    await expect(als(sven).anfragen.oeffnen(a.id, paula.id)).rejects.toThrow(/Keine Berechtigung/);
+    await expect(
+      als(mara).entscheidungen.create({
+        ...entscheidung,
+        aktion: 'annehmen',
+        entschiedenVon: mara.id,
+      }),
+    ).rejects.toThrow(/Keine Berechtigung/);
+    await expect(
+      als(sven).entscheidungen.create({
+        ...entscheidung,
+        aktion: 'annehmen',
+        entschiedenVon: paula.id,
+      }),
+    ).rejects.toThrow(/Keine Berechtigung/);
+    await expect(
+      als(sven).entscheidungen.create({
+        ...entscheidung,
+        aktion: 'weiterleiten',
+        an: sven.id,
+        entschiedenVon: sven.id,
+      }),
+    ).rejects.toThrow(/Keine Berechtigung/);
+    expect((await als(sven).anfragen.get(a.id))?.status).toBe('neu');
+  });
+});
+
+/** Eine Anfrage-Zeile, wie der Store sie speichert (für Formtests des gespeicherten Zustands). */
+function anfrageRoh() {
+  return {
+    id: 'a0000000-0000-4000-8000-000000000001',
+    nummer: 'A-2026-0136',
+    mandantId: mara.id,
+    betreff: 'Frage',
+    text: 'Eine Frage zu unserem Liefervertrag.',
+    unternehmen: null,
+    status: 'neu',
+    zugewiesenAn: null,
+    geoeffnetVon: null,
+    erstelltAm: '2026-12-20T08:30:00.000Z',
+  };
+}

@@ -41,7 +41,10 @@ describe('Demo-Backend (echte Hono-App im Browser)', () => {
   it('schreibt beim Zurücksetzen den Seed unter dem Schlüssel des Basis-Pfads', () => {
     const storage = memoryStorage();
     createDemoBackend(storage, '/demo-a/').reset();
-    expect(JSON.parse(storage.getItem(demoStorageKey('/demo-a/'))!)).toEqual({ version: 1 });
+    expect(JSON.parse(storage.getItem(demoStorageKey('/demo-a/'))!)).toMatchObject({
+      version: 2,
+      anfragen: [],
+    });
     expect(storage.getItem(demoStorageKey('/demo-b/'))).toBeNull();
   });
 
