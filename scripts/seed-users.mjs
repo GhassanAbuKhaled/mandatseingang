@@ -69,12 +69,19 @@ async function sollstand({ id, email, role, name }, password) {
 for (const user of DEMO_ANMELDUNGEN) await sollstand(user, DEMO_PASSWORT);
 await sollstand(KI_DIENST, kiDienstPasswort);
 
-// Personen der App mit Firma; der KI-Dienst ist keine Person und steht nicht darin.
-const { error } = await supabase
-  .from('personen')
-  .upsert(
-    DEMO_PERSONEN.map(({ id, name, rolle, unternehmen }) => ({ id, name, rolle, unternehmen })),
-  );
+// Personen der App mit Firma; der KI-Dienst ist keine Person und steht nicht darin. Direkt nach
+// `supabase db reset` lädt PostgREST noch sein Schema (PGRST002): kurz warten und erneut versuchen.
+const personen = DEMO_PERSONEN.map(({ id, name, rolle, unternehmen }) => ({
+  id,
+  name,
+  rolle,
+  unternehmen,
+}));
+let { error } = await supabase.from('personen').upsert(personen);
+for (let versuch = 1; error?.code === 'PGRST002' && versuch <= 10; versuch++) {
+  await new Promise((r) => setTimeout(r, 1000));
+  ({ error } = await supabase.from('personen').upsert(personen));
+}
 if (error) {
   console.error(`Personen konnten nicht gespeichert werden: ${error.message}`);
   process.exit(1);

@@ -7,8 +7,10 @@ import { mara, paula, sven } from '../helpers.ts';
 import { adminClient, anonClient, TEST_USERS, userClient } from './supabase.ts';
 
 // Die Datenbank allein muss schützen, auch bei direktem Zugriff über PostgREST mit gültigem Token:
-// Mandant:innen lesen weder Triage noch Entscheidungen noch Verlauf und ändern keinen Status; der
-// KI-Dienst fügt nur Triagen für offene Anfragen ein; den Verlauf schreiben nur Trigger.
+// Mandant:innen lesen weder Triage noch Entscheidungen, Bearbeitung oder Verlauf und ändern keinen
+// Status; nur der KI-Dienst fügt Triagen ein, nur für offene Anfragen; den Verlauf schreiben nur
+// Trigger. Wer abgelehnt wird, löst keine Arbeit der Trigger aus (Sperre, Suche, Nummer) und
+// erfährt nichts über fremde Anfragen (immer 42501, nie „nicht gefunden“ oder „entschieden“).
 const tokens = inject('supabaseTokens');
 const admin = adminClient();
 const als = {
@@ -21,7 +23,15 @@ const als = {
 };
 const erika = BEISPIEL_MANDANTEN[0]!;
 const KONFLIKT = 'PT409';
-const TABELLEN = ['personen', 'anfragen', 'triagen', 'entscheidungen', 'verlauf'] as const;
+const KEIN_RECHT = '42501';
+const TABELLEN = [
+  'personen',
+  'anfragen',
+  'anfragen_bearbeitung',
+  'triagen',
+  'entscheidungen',
+  'verlauf',
+] as const;
 
 const angelegt: string[] = [];
 afterAll(async () => {
@@ -36,8 +46,6 @@ interface AnfrageDb {
   nummer: string;
   mandant_id: string;
   status: string;
-  geoeffnet_von: string | null;
-  zugewiesen_an: string | null;
 }
 
 /** Anfrage mit dem geheimen Schlüssel anlegen (Trigger laufen wie bei jeder Einfügung). */
@@ -89,6 +97,18 @@ async function anfrageDb(id: string): Promise<AnfrageDb> {
   return data as AnfrageDb;
 }
 
+async function bearbeitungDb(anfrageId: string) {
+  const { data, error } = await admin
+    .from('anfragen_bearbeitung')
+    .select('geoeffnet_von, zugewiesen_an')
+    .eq('anfrage_id', anfrageId)
+    .single();
+  expect(error).toBeNull();
+  return data as { geoeffnet_von: string | null; zugewiesen_an: string | null };
+}
+
+const nr = (x: AnfrageDb) => Number(x.nummer.slice(-4));
+
 interface VerlaufDb {
   art: VerlaufRow['art'];
   text: string;
@@ -127,6 +147,12 @@ async function sieht(client: SupabaseClient, tabelle: string, spalte?: string, w
   return (data ?? []) as Record<string, unknown>[];
 }
 
+/** `ergebnis` eines gültigen Vorschlags mit geänderten Feldern der Antwort. */
+function mitAntwort(felder: Record<string, unknown>) {
+  const { ergebnis } = triageZeile('x', true) as { ergebnis: { antwort: object } };
+  return { antwort: { ...ergebnis.antwort, ...felder } };
+}
+
 function entscheidung(anfrageId: string, von: string, extra: Record<string, unknown> = {}) {
   return { anfrage_id: anfrageId, aktion: 'annehmen', entschieden_von: von, ...extra };
 }
@@ -140,7 +166,10 @@ describe('anfragen', () => {
       .single();
     expect(error).toBeNull();
     angelegt.push(data!.id);
-    expect(data).toMatchObject({ mandant_id: mara.id, status: 'neu', geoeffnet_von: null });
+    expect(data).toMatchObject({ mandant_id: mara.id, status: 'neu' });
+    // Bearbeitung (geöffnet von, weitergeleitet an) steht nicht in ihrer Zeile.
+    expect(Object.keys(data!)).not.toEqual(expect.arrayContaining(['geoeffnet_von']));
+    expect(Object.keys(data!)).not.toEqual(expect.arrayContaining(['zugewiesen_an']));
     expect(data!.nummer).toMatch(/^A-\d{4}-\d{4}$/);
     expect(await verlaufDb(data!.id)).toEqual([
       expect.objectContaining({
@@ -154,7 +183,6 @@ describe('anfragen', () => {
   it('Nummern laufen fort; Jahr der Nummer = Eingangsjahr in Berlin', async () => {
     const a = await anfrageFuer(mara.id);
     const b = await anfrageFuer(mara.id);
-    const nr = (x: AnfrageDb) => Number(x.nummer.slice(-4));
     expect(nr(b)).toBe(nr(a) + 1);
     const { data } = await admin.from('anfragen').select('erstellt_am').eq('id', a.id).single();
     const jahr = new Intl.DateTimeFormat('de-DE', {
@@ -168,8 +196,6 @@ describe('anfragen', () => {
     ['für eine andere Person', { mandant_id: erika.id }],
     ['mit anderem Status', { status: 'angenommen' }],
     ['mit eigener Nummer', { nummer: 'A-2026-9999' }],
-    ['mit eigener Zuweisung', { zugewiesen_an: sven.id }],
-    ['als schon geöffnet', { geoeffnet_von: sven.id }],
     ['mit eigenem Eingangsdatum', { erstellt_am: '2020-01-01T00:00:00Z' }],
   ])('Mara legt keine Anfrage %s an', async (_, extra) => {
     const { error } = await als.mara
@@ -178,13 +204,41 @@ describe('anfragen', () => {
     expect(error).not.toBeNull();
   });
 
-  it('Kanzlei, KI-Dienst und anon legen keine Anfragen an', async () => {
-    for (const client of [als.sven, als.paula, als.kiDienst, als.anon]) {
+  it('Kanzlei, KI-Dienst, ohne Rolle und anon legen keine Anfragen an', async () => {
+    for (const client of [als.sven, als.paula, als.kiDienst, als.ohneRolle, als.anon]) {
       const { error } = await client
         .from('anfragen')
         .insert({ mandant_id: mara.id, betreff: 'Fremd angelegt', text: TEXT });
       expect(error).not.toBeNull();
     }
+  });
+
+  it('abgelehnte Versuche ziehen keine Nummer (der Trigger prüft vor nextval)', async () => {
+    const a = await anfrageFuer(mara.id);
+    const versuche: [SupabaseClient, string][] = [
+      [als.sven, mara.id],
+      [als.paula, mara.id],
+      [als.kiDienst, mara.id],
+      [als.ohneRolle, mara.id],
+      [als.mara, erika.id],
+    ];
+    for (const [client, mandantId] of versuche) {
+      const { error } = await client
+        .from('anfragen')
+        .insert({ mandant_id: mandantId, betreff: 'Nummer ziehen', text: TEXT });
+      expect(error?.code).toBe(KEIN_RECHT);
+    }
+    const b = await anfrageFuer(mara.id);
+    expect(nr(b)).toBe(nr(a) + 1);
+  });
+
+  it('Nummern haben genau vier Stellen (wie im Vertrag), auch beim Ändern mit dem Schlüssel', async () => {
+    const a = await anfrageFuer(mara.id);
+    const { error } = await admin
+      .from('anfragen')
+      .update({ nummer: `${a.nummer.slice(0, 7)}12345` })
+      .eq('id', a.id);
+    expect(error?.code).toBe('23514');
   });
 
   it('Mara sieht nur eigene Anfragen, die Kanzlei alle, sonst niemand etwas', async () => {
@@ -205,10 +259,58 @@ describe('anfragen', () => {
     const a = await anfrageFuer(mara.id);
     for (const client of [als.mara, als.sven, als.paula, als.kiDienst]) {
       await client.from('anfragen').update({ status: 'angenommen' }).eq('id', a.id);
-      await client.from('anfragen').update({ zugewiesen_an: sven.id }).eq('id', a.id);
       await client.from('anfragen').delete().eq('id', a.id);
     }
-    expect(await anfrageDb(a.id)).toMatchObject({ status: 'neu', zugewiesen_an: null });
+    expect(await anfrageDb(a.id)).toMatchObject({ status: 'neu' });
+  });
+});
+
+describe('anfragen_bearbeitung (geöffnet von, weitergeleitet an)', () => {
+  it('jede Anfrage hat genau eine Zeile; nur die Kanzlei liest sie, Mara auch für die eigene nicht', async () => {
+    const a = await anfrageFuer(mara.id);
+    await als.sven.rpc('anfrage_oeffnen', { p_id: a.id });
+    await als.paula
+      .from('entscheidungen')
+      .insert(entscheidung(a.id, paula.id, { aktion: 'weiterleiten', an: sven.id }));
+    expect(await anzahl('anfragen_bearbeitung', a.id)).toBe(1);
+    expect(await bearbeitungDb(a.id)).toEqual({ geoeffnet_von: sven.id, zugewiesen_an: sven.id });
+    expect(await sieht(als.mara, 'anfragen_bearbeitung')).toEqual([]);
+    expect(await sieht(als.mara, 'anfragen_bearbeitung', 'anfrage_id', a.id)).toEqual([]);
+    // Auch eingebettet nicht: Ihre Anfrage kommt ohne Bearbeitung.
+    const { data: eigene } = await als.mara
+      .from('anfragen')
+      .select('*, anfragen_bearbeitung(*)')
+      .eq('id', a.id)
+      .single();
+    expect(eigene).toMatchObject({ id: a.id, status: 'weitergeleitet' });
+    expect([eigene!.anfragen_bearbeitung].flat().filter(Boolean)).toEqual([]);
+    for (const client of [als.sven, als.paula]) {
+      expect(await sieht(client, 'anfragen_bearbeitung', 'anfrage_id', a.id)).toEqual([
+        { anfrage_id: a.id, geoeffnet_von: sven.id, zugewiesen_an: sven.id },
+      ]);
+    }
+    for (const client of [als.kiDienst, als.ohneRolle, als.anon]) {
+      expect(await sieht(client, 'anfragen_bearbeitung')).toEqual([]);
+    }
+  });
+
+  it('niemand schreibt, ändert oder löscht sie direkt (nur Trigger und anfrage_oeffnen)', async () => {
+    const a = await anfrageFuer(mara.id);
+    const b = await anfrageFuer(mara.id);
+    await admin.from('anfragen_bearbeitung').delete().eq('anfrage_id', b.id);
+    for (const client of [als.mara, als.sven, als.paula, als.kiDienst, als.anon]) {
+      const neu = await client
+        .from('anfragen_bearbeitung')
+        .insert({ anfrage_id: b.id, zugewiesen_an: sven.id });
+      expect(neu.error).not.toBeNull();
+      await client
+        .from('anfragen_bearbeitung')
+        .update({ zugewiesen_an: paula.id, geoeffnet_von: paula.id })
+        .eq('anfrage_id', a.id);
+      await client.from('anfragen_bearbeitung').delete().eq('anfrage_id', a.id);
+    }
+    expect(await bearbeitungDb(a.id)).toEqual({ geoeffnet_von: null, zugewiesen_an: null });
+    expect(await anzahl('anfragen_bearbeitung', b.id)).toBe(0);
   });
 });
 
@@ -228,9 +330,23 @@ describe('triagen', () => {
     expect(await anzahl('triagen', a.id)).toBe(0);
   });
 
+  it('die Kanzlei fügt keine Triage ein, auch nicht für offene Anfragen: nur der KI-Dienst', async () => {
+    const a = await anfrageFuer(mara.id);
+    for (const client of [als.sven, als.paula, als.ohneRolle]) {
+      const { error } = await client.from('triagen').insert(triageZeile(a.id));
+      expect(error?.code).toBe(KEIN_RECHT);
+      const mitLive = await client
+        .from('triagen')
+        .insert({ ...triageZeile(a.id), herkunft: 'live', modell: 'claude' });
+      expect(mitLive.error?.code).toBe(KEIN_RECHT);
+    }
+    expect(await anzahl('triagen', a.id)).toBe(0);
+    expect(await verlaufDb(a.id)).toHaveLength(1);
+  });
+
   it('eine Triage lässt den Status neu und schreibt den Verlauf mit dem Text des Mappers', async () => {
     const a = await anfrageFuer(mara.id);
-    const { error } = await als.sven
+    const { error } = await als.kiDienst
       .from('triagen')
       .insert({ ...triageZeile(a.id, false), treffer: [{}] });
     expect(error).toBeNull();
@@ -255,17 +371,45 @@ describe('triagen', () => {
     expect(await sieht(als.kiDienst, 'triagen', 'anfrage_id', a.id)).toEqual([]);
   });
 
-  it('keine Triage für eine entschiedene Anfrage, weder vom KI-Dienst noch von der Kanzlei (409)', async () => {
+  it('keine Triage für eine entschiedene Anfrage: KI-Dienst 409, alle anderen 42501', async () => {
     const a = await anfrageFuer(mara.id);
     expect(
       (await als.sven.from('entscheidungen').insert(entscheidung(a.id, sven.id))).error,
     ).toBeNull();
-    for (const client of [als.kiDienst, als.sven, als.paula]) {
-      const { error } = await client.from('triagen').insert(triageZeile(a.id));
-      expect(error?.code).toBe(KONFLIKT);
-      expect(error?.message).toBe('Diese Anfrage ist bereits entschieden.');
+    const { error } = await als.kiDienst.from('triagen').insert(triageZeile(a.id));
+    expect(error?.code).toBe(KONFLIKT);
+    expect(error?.message).toBe('Diese Anfrage ist bereits entschieden.');
+    for (const client of [als.sven, als.paula, als.mara]) {
+      expect((await client.from('triagen').insert(triageZeile(a.id))).error?.code).toBe(KEIN_RECHT);
     }
     expect(await anzahl('triagen', a.id)).toBe(0);
+  });
+
+  it('kein Orakel: Wer nicht einfügen darf, erfährt nichts über Existenz oder Status', async () => {
+    const entschieden = await anfrageFuer(erika.id);
+    await als.sven.from('entscheidungen').insert(entscheidung(entschieden.id, sven.id));
+    const unbekannt = crypto.randomUUID();
+    for (const client of [als.mara, als.sven, als.ohneRolle]) {
+      for (const id of [unbekannt, entschieden.id]) {
+        const { error } = await client.from('triagen').insert(triageZeile(id));
+        expect(error?.code).toBe(KEIN_RECHT);
+      }
+    }
+    for (const id of [unbekannt, entschieden.id]) {
+      const { error } = await als.mara.from('entscheidungen').insert(entscheidung(id, mara.id));
+      expect(error?.code).toBe(KEIN_RECHT);
+    }
+    // Sven darf entscheiden, aber nicht weiterleiten: auch hier 42501 vor jeder Suche.
+    const weiter = { aktion: 'weiterleiten', an: paula.id };
+    for (const id of [unbekannt, entschieden.id]) {
+      const { error } = await als.sven
+        .from('entscheidungen')
+        .insert(entscheidung(id, sven.id, weiter));
+      expect(error?.code).toBe(KEIN_RECHT);
+    }
+    // Der KI-Dienst darf: Er bekommt die fachliche Antwort.
+    const kiUnbekannt = await als.kiDienst.from('triagen').insert(triageZeile(unbekannt));
+    expect(kiUnbekannt.error?.code).toBe('P0002');
   });
 
   it('keine Triage, wenn der Status nicht mehr offen ist (auch ohne Entscheidung)', async () => {
@@ -277,7 +421,7 @@ describe('triagen', () => {
 
   it('Zeitstempel setzt die Datenbank, ändern oder löschen darf niemand', async () => {
     const a = await anfrageFuer(mara.id);
-    const gefaelscht = await als.sven
+    const gefaelscht = await als.kiDienst
       .from('triagen')
       .insert({ ...triageZeile(a.id), erstellt_am: '2099-01-01T00:00:00Z' });
     expect(gefaelscht.error).not.toBeNull();
@@ -297,10 +441,18 @@ describe('triagen', () => {
     ['ungültig ohne Fehlerliste', { gueltig: false, ergebnis: { antwort: {} } }],
     ['Treffer keine Liste', { treffer: {} }],
     ['unbekannte Herkunft', { herkunft: 'geraten' }],
+    [
+      'gültig mit unbekanntem Rechtsgebiet',
+      { ergebnis: mitAntwort({ rechtsgebiet: 'steuerrecht' }) },
+    ],
+    ['gültig mit unbekannter Dringlichkeit', { ergebnis: mitAntwort({ dringlichkeit: 'sofort' }) }],
+    ['gültig ohne Rechtsgebiet', { ergebnis: mitAntwort({ rechtsgebiet: null }) }],
+    ['gültig mit Dringlichkeit als Zahl', { ergebnis: mitAntwort({ dringlichkeit: 1 }) }],
   ])('die Datenbank prüft die Form grob: %s → Fehler', async (_, extra) => {
     const a = await anfrageFuer(mara.id);
-    const { error } = await als.sven.from('triagen').insert({ ...triageZeile(a.id), ...extra });
-    expect(error).not.toBeNull();
+    const { error } = await als.kiDienst.from('triagen').insert({ ...triageZeile(a.id), ...extra });
+    expect(error?.code).toBe('23514');
+    expect(await anzahl('triagen', a.id)).toBe(0);
   });
 
   it('der KI-Dienst liest nichts, auch nicht Personen', async () => {
@@ -317,9 +469,8 @@ describe('anfrage_oeffnen()', () => {
     const a = await anfrageFuer(mara.id);
     const erst = await als.sven.rpc('anfrage_oeffnen', { p_id: a.id });
     expect(erst.error).toBeNull();
-    expect(erst.data).toEqual([
-      expect.objectContaining({ id: a.id, status: 'in_pruefung', geoeffnet_von: sven.id }),
-    ]);
+    expect(erst.data).toEqual([expect.objectContaining({ id: a.id, status: 'in_pruefung' })]);
+    expect(await bearbeitungDb(a.id)).toEqual({ geoeffnet_von: sven.id, zugewiesen_an: null });
     expect((await als.sven.rpc('anfrage_oeffnen', { p_id: a.id })).error).toBeNull();
     const verlauf = await verlaufDb(a.id);
     expect(verlauf.map((v) => [v.art, v.person_id, v.text])).toEqual([
@@ -332,8 +483,25 @@ describe('anfrage_oeffnen()', () => {
     const a = await anfrageFuer(mara.id);
     await als.sven.rpc('anfrage_oeffnen', { p_id: a.id });
     await als.paula.rpc('anfrage_oeffnen', { p_id: a.id });
-    expect((await anfrageDb(a.id)).geoeffnet_von).toBe(sven.id);
+    expect((await bearbeitungDb(a.id)).geoeffnet_von).toBe(sven.id);
     expect((await verlaufDb(a.id)).filter((v) => v.art === 'geoeffnet')).toHaveLength(2);
+  });
+
+  it('danach liest die Kanzlei die Bearbeitung eingebettet (so liest der Speicher)', async () => {
+    const a = await anfrageFuer(mara.id);
+    expect((await als.paula.rpc('anfrage_oeffnen', { p_id: a.id })).error).toBeNull();
+    const { data, error } = await als.paula
+      .from('anfragen')
+      .select('id, status, anfragen_bearbeitung(geoeffnet_von, zugewiesen_an)')
+      .eq('id', a.id);
+    expect(error).toBeNull();
+    expect(data).toEqual([
+      {
+        id: a.id,
+        status: 'in_pruefung',
+        anfragen_bearbeitung: { geoeffnet_von: paula.id, zugewiesen_an: null },
+      },
+    ]);
   });
 
   it('Mara (auch für die eigene Anfrage), der KI-Dienst, ohne Rolle und anon: Fehler, nichts ändert sich', async () => {
@@ -343,7 +511,8 @@ describe('anfrage_oeffnen()', () => {
       expect(error).not.toBeNull();
       expect(data).toBeNull();
     }
-    expect(await anfrageDb(a.id)).toMatchObject({ status: 'neu', geoeffnet_von: null });
+    expect(await anfrageDb(a.id)).toMatchObject({ status: 'neu' });
+    expect(await bearbeitungDb(a.id)).toEqual({ geoeffnet_von: null, zugewiesen_an: null });
     expect(await verlaufDb(a.id)).toHaveLength(1);
   });
 
@@ -357,7 +526,8 @@ describe('anfrage_oeffnen()', () => {
     const a = await anfrageFuer(mara.id);
     await als.sven.from('entscheidungen').insert(entscheidung(a.id, sven.id));
     const { data } = await als.paula.rpc('anfrage_oeffnen', { p_id: a.id });
-    expect(data).toEqual([expect.objectContaining({ status: 'angenommen', geoeffnet_von: null })]);
+    expect(data).toEqual([expect.objectContaining({ status: 'angenommen' })]);
+    expect((await bearbeitungDb(a.id)).geoeffnet_von).toBeNull();
     expect((await verlaufDb(a.id)).map((v) => v.art)).toEqual(['eingegangen', 'entschieden']);
   });
 });
@@ -376,14 +546,12 @@ describe('entscheidungen', () => {
     const a = await anfrageFuer(mara.id);
     const weiter = { aktion: 'weiterleiten', an: sven.id };
     const sv = await als.sven.from('entscheidungen').insert(entscheidung(a.id, sven.id, weiter));
-    expect(sv.error).not.toBeNull();
+    expect(sv.error?.code).toBe(KEIN_RECHT);
     expect((await anfrageDb(a.id)).status).toBe('neu');
     const pa = await als.paula.from('entscheidungen').insert(entscheidung(a.id, paula.id, weiter));
     expect(pa.error).toBeNull();
-    expect(await anfrageDb(a.id)).toMatchObject({
-      status: 'weitergeleitet',
-      zugewiesen_an: sven.id,
-    });
+    expect((await anfrageDb(a.id)).status).toBe('weitergeleitet');
+    expect((await bearbeitungDb(a.id)).zugewiesen_an).toBe(sven.id);
     expect((await verlaufDb(a.id)).at(-1)).toMatchObject({
       art: 'entschieden',
       aktion: 'weiterleiten',
@@ -407,7 +575,7 @@ describe('entscheidungen', () => {
   it('entschieden_von ist immer die eigene Person', async () => {
     const a = await anfrageFuer(mara.id);
     const { error } = await als.sven.from('entscheidungen').insert(entscheidung(a.id, paula.id));
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe(KEIN_RECHT);
     expect(await anzahl('entscheidungen', a.id)).toBe(0);
   });
 
@@ -452,6 +620,8 @@ describe('entscheidungen', () => {
 
   it('Regeln gelten auch direkt: ablehnen braucht eine Begründung, korrigieren einen Wert', async () => {
     const a = await anfrageFuer(mara.id);
+    // Auch mit gültigem Vorschlag: korrigieren heißt, die Person gibt selbst einen Wert an.
+    await admin.from('triagen').insert(triageZeile(a.id, true));
     for (const extra of [
       { aktion: 'ablehnen' },
       { aktion: 'ablehnen', begruendung: '   ' },
@@ -498,6 +668,43 @@ describe('entscheidungen', () => {
     expect(await vorher(ungueltig.id)).toEqual({ rechtsgebiet: null, dringlichkeit: null });
     expect(await vorher(ohne.id)).toEqual({ rechtsgebiet: null, dringlichkeit: null });
   });
+
+  it.each([
+    ['annehmen', {}, { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' }],
+    [
+      'korrigieren',
+      { dringlichkeit: 'niedrig' },
+      { rechtsgebiet: 'vergaberecht', dringlichkeit: 'niedrig' },
+    ],
+    [
+      'korrigieren',
+      { rechtsgebiet: 'arbeitsrecht' },
+      { rechtsgebiet: 'arbeitsrecht', dringlichkeit: 'hoch' },
+    ],
+    ['weiterleiten', { an: sven.id }, { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' }],
+    ['ablehnen', { begruendung: 'Kein Mandat.' }, { rechtsgebiet: null, dringlichkeit: null }],
+    [
+      'ablehnen',
+      { begruendung: 'Nein.', dringlichkeit: 'niedrig' },
+      { rechtsgebiet: null, dringlichkeit: 'niedrig' },
+    ],
+  ] as const)(
+    '%s %o: fehlende Werte füllt die Datenbank aus vorher → %o',
+    async (aktion, extra, werte) => {
+      const a = await anfrageFuer(mara.id);
+      await admin.from('triagen').insert(triageZeile(a.id, true));
+      const { data, error } = await als.paula
+        .from('entscheidungen')
+        .insert(entscheidung(a.id, paula.id, { aktion, ...extra }))
+        .select('rechtsgebiet, dringlichkeit, vorher')
+        .single();
+      expect(error).toBeNull();
+      expect(data).toEqual({
+        ...werte,
+        vorher: { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' },
+      });
+    },
+  );
 
   it('Entscheidungen ändert oder löscht niemand', async () => {
     const a = await anfrageFuer(mara.id);
@@ -587,18 +794,26 @@ describe('personen', () => {
 });
 
 describe('Wettlauf: Triage des KI-Dienstes und Entscheidung gleichzeitig', () => {
-  it('nie eine Triage nach der Entscheidung (beide sperren die Anfrage)', async () => {
+  it('nie eine Triage nach der Entscheidung; vorher und Werte genau dann aus der Triage, wenn sie vorher kam', async () => {
+    const vorschlag = { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' };
+    const leer = { rechtsgebiet: null, dringlichkeit: null };
     for (let runde = 0; runde < 8; runde++) {
       const a = await anfrageFuer(mara.id);
       const [triage, entschieden] = await Promise.all([
         als.kiDienst.from('triagen').insert(triageZeile(a.id)),
-        als.sven.from('entscheidungen').insert(entscheidung(a.id, sven.id)),
+        als.sven
+          .from('entscheidungen')
+          .insert(entscheidung(a.id, sven.id))
+          .select('rechtsgebiet, dringlichkeit, vorher')
+          .single(),
       ]);
       expect(entschieden.error).toBeNull();
       if (triage.error) expect(triage.error.code).toBe(KONFLIKT);
       const arten = (await verlaufDb(a.id)).map((v) => v.art);
       expect(arten.indexOf('entschieden')).toBe(arten.length - 1);
       expect(await anzahl('triagen', a.id)).toBe(triage.error ? 0 : 1);
+      const erwartet = triage.error ? leer : vorschlag;
+      expect(entschieden.data).toEqual({ ...erwartet, vorher: erwartet });
     }
   });
 });

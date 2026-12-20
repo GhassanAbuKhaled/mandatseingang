@@ -26,7 +26,7 @@ Die Demo (`npm run dev:demo`) braucht nur Node.
 
 ## Lokale Demo-Logins
 
-Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`: Über ihn speichert die API die Triage beim Anlegen; er darf nur Triagen einfügen und nichts lesen.
+Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`: Über ihn speichert die API jede Triage (beim Anlegen und beim Neustart durch die Kanzlei); er darf nur Triagen einfügen und nichts lesen.
 
 ## Befehle
 

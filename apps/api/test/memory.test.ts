@@ -26,6 +26,29 @@ const ungueltig: TriageErgebnis = {
   },
 };
 
+/** Gültiger Vorschlag (vergaberecht, hoch). */
+const gueltig: TriageErgebnis = {
+  gueltig: true,
+  antwort: {
+    rechtsgebiet: 'vergaberecht',
+    dringlichkeit: 'hoch',
+    dringlichkeitGrund: 'Die Wartefrist läuft.',
+    zusammenfassung: 'Zuschlag an einen Mitbewerber angekündigt.',
+    fristen: [],
+    offeneFragen: [],
+    quellen: [],
+  },
+  treffer: [],
+  modell: 'mock',
+  herkunft: 'regelbasiert',
+  versuche: 1,
+  pruefungen: {
+    formatGueltig: true,
+    zitate: { woertlich: 0, gesamt: 0 },
+    quellen: { ausSuche: 0, gesamt: 0 },
+  },
+};
+
 const eingang = { betreff: 'Frage zum Vertrag', text: 'Eine Frage zu unserem Liefervertrag.' };
 
 function speicher(state?: unknown) {
@@ -35,6 +58,18 @@ function speicher(state?: unknown) {
   const als = (user: Parameters<typeof memory.forUser>[0]): Store => memory.forUser(user, '', ctx);
   return { memory, als, ki: memory.kiDienst(ctx) };
 }
+
+describe('Memory-Store: Nummernkreis', () => {
+  it('vier Stellen wie im Vertrag: A-…-9999 ist die letzte, danach scheitert das Anlegen', async () => {
+    const { memory, als } = speicher();
+    memory.state().naechsteNummer = 9999;
+    expect((await als(mara).anfragen.create(mara.id, eingang)).nummer).toBe('A-2026-9999');
+    await expect(als(mara).anfragen.create(mara.id, eingang)).rejects.toThrow(
+      'Nummernkreis der Anfragen erschöpft.',
+    );
+    expect(memory.state().anfragen).toHaveLength(1);
+  });
+});
 
 describe('Memory-Store: Zustand und Speicherung', () => {
   it('startet ohne Angaben leer: Version 2, Nummern ab 136', () => {
@@ -145,7 +180,6 @@ describe('Memory-Store: Status und Verlauf', () => {
       rechtsgebiet: null,
       dringlichkeit: null,
       an: null,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     };
     const ergebnisse = await Promise.allSettled([
       als(sven).entscheidungen.create({
@@ -180,7 +214,6 @@ describe('Memory-Store: Status und Verlauf', () => {
       begruendung: null,
       an: sven.id,
       entschiedenVon: paula.id,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     });
     expect(await als(sven).anfragen.oeffnen(a.id, sven.id)).toMatchObject({
       status: 'weitergeleitet',
@@ -194,7 +227,92 @@ describe('Memory-Store: Status und Verlauf', () => {
   });
 });
 
+describe('Memory-Store: vorher und übernommene Werte im selben Schritt wie die Entscheidung', () => {
+  const entscheide = (
+    anfrageId: string,
+    aktion: 'annehmen' | 'korrigieren' | 'ablehnen' | 'weiterleiten',
+    werte: { rechtsgebiet?: 'arbeitsrecht'; dringlichkeit?: 'niedrig' } = {},
+  ) => ({
+    anfrageId,
+    aktion,
+    rechtsgebiet: werte.rechtsgebiet ?? null,
+    dringlichkeit: werte.dringlichkeit ?? null,
+    begruendung: aktion === 'ablehnen' ? 'Kein Mandat.' : null,
+    an: aktion === 'weiterleiten' ? sven.id : null,
+    entschiedenVon: paula.id,
+  });
+  const vorschlag = { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' };
+
+  it.each([
+    ['annehmen', {}, vorschlag],
+    [
+      'korrigieren',
+      { dringlichkeit: 'niedrig' },
+      { rechtsgebiet: 'vergaberecht', dringlichkeit: 'niedrig' },
+    ],
+    [
+      'korrigieren',
+      { rechtsgebiet: 'arbeitsrecht' },
+      { rechtsgebiet: 'arbeitsrecht', dringlichkeit: 'hoch' },
+    ],
+    ['weiterleiten', {}, vorschlag],
+    ['ablehnen', {}, { rechtsgebiet: null, dringlichkeit: null }],
+    ['ablehnen', { dringlichkeit: 'niedrig' }, { rechtsgebiet: null, dringlichkeit: 'niedrig' }],
+  ] as const)(
+    '%s %o: vorher aus der neuesten Triage, gespeichert %o',
+    async (aktion, werte, erwartet) => {
+      const { als, ki } = speicher();
+      const a = await als(mara).anfragen.create(mara.id, eingang);
+      await ki.speichereTriage(a.id, gueltig);
+      const row = await als(paula).entscheidungen.create(entscheide(a.id, aktion, werte));
+      expect(row).toMatchObject({ ...erwartet, vorher: vorschlag });
+    },
+  );
+
+  it('ohne gültige Triage: vorher und übernommene Werte leer', async () => {
+    const { als, ki } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await ki.speichereTriage(a.id, gueltig);
+    await ki.speichereTriage(a.id, ungueltig);
+    const row = await als(paula).entscheidungen.create(entscheide(a.id, 'annehmen'));
+    const leerWerte = { rechtsgebiet: null, dringlichkeit: null };
+    expect(row).toMatchObject({ ...leerWerte, vorher: leerWerte });
+  });
+
+  it('korrigieren ohne eigene Angabe → Fehler vor dem Auffüllen, nichts gespeichert', async () => {
+    const { memory, als, ki } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await ki.speichereTriage(a.id, gueltig);
+    await expect(als(paula).entscheidungen.create(entscheide(a.id, 'korrigieren'))).rejects.toThrow(
+      'Für „korrigieren“ fehlt Rechtsgebiet oder Dringlichkeit.',
+    );
+    expect(memory.state().entscheidungen).toEqual([]);
+  });
+});
+
 describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)', () => {
+  it('Bearbeitung (geöffnet von, weitergeleitet an) sieht nur die Kanzlei, nicht die Mandantin', async () => {
+    const { als } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await als(sven).anfragen.oeffnen(a.id, sven.id);
+    await als(paula).entscheidungen.create({
+      anfrageId: a.id,
+      aktion: 'weiterleiten',
+      rechtsgebiet: null,
+      dringlichkeit: null,
+      begruendung: null,
+      an: sven.id,
+      entschiedenVon: paula.id,
+    });
+    const bearbeitung = { geoeffnetVon: sven.id, zugewiesenAn: sven.id };
+    expect(await als(paula).anfragen.get(a.id)).toMatchObject(bearbeitung);
+    const ohne = { geoeffnetVon: null, zugewiesenAn: null };
+    expect(await als(mara).anfragen.get(a.id)).toMatchObject({ status: 'weitergeleitet', ...ohne });
+    expect(await als(mara).anfragen.list({ alle: false, mandantId: mara.id })).toEqual([
+      expect.objectContaining(ohne),
+    ]);
+  });
+
   it('Mandantin: nur eigene Anfragen, keine Triage, Entscheidungen oder Verlauf, nur sich selbst als Person', async () => {
     const { als, ki } = speicher();
     const eigen = await als(mara).anfragen.create(mara.id, eingang);
@@ -226,15 +344,15 @@ describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)'
       dringlichkeit: null,
       begruendung: null,
       an: null,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     } as const;
     await expect(als(sven).anfragen.create(sven.id, eingang)).rejects.toThrow(/Keine Berechtigung/);
     await expect(als(mara).anfragen.create(erika.id, eingang)).rejects.toThrow(
       /Keine Berechtigung/,
     );
-    // Auch für die eigene Anfrage nicht: Die Triage beim Anlegen schreibt der KI-Dienst.
-    await expect(als(mara).triagen.save(a.id, ungueltig)).rejects.toThrow(/Keine Berechtigung/);
-    await expect(als(erika).triagen.save(a.id, ungueltig)).rejects.toThrow(/Keine Berechtigung/);
+    // Triagen schreibt niemand über den Speicher, auch die Kanzlei nicht: nur der KI-Dienst.
+    for (const person of [mara, erika, sven, paula]) {
+      expect(Object.keys(als(person).triagen), person.name).toEqual(['current']);
+    }
     await expect(als(mara).anfragen.oeffnen(a.id, mara.id)).rejects.toThrow(/Keine Berechtigung/);
     await expect(als(sven).anfragen.oeffnen(a.id, paula.id)).rejects.toThrow(/Keine Berechtigung/);
     await expect(
@@ -264,7 +382,7 @@ describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)'
   });
 });
 
-describe('Memory-Store: Triage nur über den KI-Dienst oder die Kanzlei, nie nach einer Entscheidung', () => {
+describe('Memory-Store: Triage nur über den KI-Dienst, nie nach einer Entscheidung', () => {
   const annehmen = (anfrageId: string) => ({
     anfrageId,
     aktion: 'annehmen' as const,
@@ -273,7 +391,6 @@ describe('Memory-Store: Triage nur über den KI-Dienst oder die Kanzlei, nie nac
     begruendung: null,
     an: null,
     entschiedenVon: sven.id,
-    vorher: { rechtsgebiet: null, dringlichkeit: null },
   });
 
   it('KI-Dienst speichert die Triage der neuen Anfrage: ohne Person im Verlauf, Status bleibt', async () => {
@@ -299,12 +416,11 @@ describe('Memory-Store: Triage nur über den KI-Dienst oder die Kanzlei, nie nac
     expect(memory.state().triagen).toEqual([]);
   });
 
-  it('nach einer Entscheidung: KonfliktError für KI-Dienst und Kanzlei, keine Triage, kein Verlauf', async () => {
+  it('nach einer Entscheidung: KonfliktError für den KI-Dienst, keine Triage, kein Verlauf', async () => {
     const { memory, als, ki } = speicher();
     const a = await als(mara).anfragen.create(mara.id, eingang);
     await als(sven).entscheidungen.create(annehmen(a.id));
     await expect(ki.speichereTriage(a.id, ungueltig)).rejects.toBeInstanceOf(KonfliktError);
-    await expect(als(paula).triagen.save(a.id, ungueltig)).rejects.toBeInstanceOf(KonfliktError);
     expect(memory.state().triagen).toEqual([]);
     expect((await als(sven).verlauf.list(a.id)).map((v) => v.art)).toEqual([
       'eingegangen',

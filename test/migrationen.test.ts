@@ -17,6 +17,28 @@ interface Funktion {
   kopf: string;
 }
 
+/** Sequenzen: eigene und die der Identity-Spalten (`<tabelle>_<spalte>_seq`). */
+const sequenzen = [
+  ...[...anweisungen.matchAll(/create sequence (public\.\w+)/gi)].map((m) => m[1]!),
+  ...[...anweisungen.matchAll(/create table (public\.\w+) \(([\s\S]*?)\n\);/gi)].flatMap((m) =>
+    [...m[2]!.matchAll(/^\s*(\w+) \w+ generated (?:always|by default) as identity/gim)].map(
+      (spalte) => `${m[1]!}_${spalte[1]!}_seq`,
+    ),
+  ),
+];
+
+/** Körper der BEFORE-Trigger-Funktionen (über `create trigger … before … execute function`). */
+const vorTrigger = [
+  ...anweisungen.matchAll(/create trigger \w+ before [\s\S]*?execute function ([\w.]+)\(\)/gi),
+].map((m) => {
+  const name = m[1]!;
+  const koerper = new RegExp(
+    `create function ${name.replace('.', '\\.')}\\(\\)[\\s\\S]*?as \\$\\$([\\s\\S]*?)\\$\\$;`,
+    'i',
+  ).exec(anweisungen);
+  return { name, koerper: koerper?.[1] ?? '' };
+});
+
 /** Kopf jeder Funktion: alles zwischen `create function name(` und dem Körper `as $$`. */
 const funktionen: Funktion[] = [
   ...anweisungen.matchAll(/create (?:or replace )?function\s+([\w.]+)\s*\(([\s\S]*?)\bas \$\$/gi),
@@ -53,6 +75,29 @@ describe('Migrationen', () => {
     expect(definer.every((n) => n.startsWith('intern.') || n === 'public.anfrage_oeffnen')).toBe(
       true,
     );
+  });
+
+  it('jede Sequenz: keine Rechte für anon und authenticated (Supabase vergibt sie per Default)', () => {
+    expect(sequenzen).toEqual(
+      expect.arrayContaining(['public.anfrage_nummer', 'public.triagen_lfd_seq']),
+    );
+    for (const seq of sequenzen) {
+      expect(anweisungen, seq).toMatch(
+        new RegExp(`revoke all on sequence[^;]*\\b${seq}\\b[^;]*from anon, authenticated`, 'i'),
+      );
+    }
+  });
+
+  it('jeder BEFORE-Trigger prüft zuerst die Rolle (nichts sperren, suchen, zählen für Abgelehnte)', () => {
+    expect(vorTrigger.length).toBeGreaterThanOrEqual(3);
+    for (const { name, koerper } of vorTrigger) {
+      expect(koerper.trim(), name).toMatch(
+        /^(declare[\s\S]*?)?begin\s+perform intern\.nur_wenn\(/i,
+      );
+      expect(koerper.split('begin')[0], `${name}: nichts vor der Prüfung`).not.toMatch(
+        /nextval|for update|select/i,
+      );
+    }
   });
 
   it('jede Tabelle hat RLS, und anon bekommt keine Rechte', () => {

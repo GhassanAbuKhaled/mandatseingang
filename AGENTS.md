@@ -39,7 +39,7 @@ Login, Rollen/Rechte, RLS und Migrationen, Datenexport, KI-Prompts, neue Abhäng
 
 ## Hinweise
 
-- Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in die Seed-Skripte (`seed-users.mjs`, `seed-beispiele.ts`) und die Integrationstests, nie in API oder Browser. Die Triage beim Anlegen schreibt die API als technischer Benutzer `ki_dienst` (nur Triagen einfügen, Passwort `KI_DIENST_PASSWORT`).
+- Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in die Seed-Skripte (`seed-users.mjs`, `seed-beispiele.ts`) und die Integrationstests, nie in API oder Browser. Jede Triage schreibt die API als technischer Benutzer `ki_dienst` (nur Triagen einfügen, Passwort `KI_DIENST_PASSWORT`).
 - Jede Route braucht eine Operation im Vertrag, jede Vertrags-Operation eine Route und einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
 - `apps/api/src/index.ts` läuft in der Demo im Browser: dort kein `node:`-Import und kein supabase-js (ein Test prüft das).
 - Gründe der Entscheidungen: [docs/adr](docs/adr/0002-vertrag-zuerst.md).

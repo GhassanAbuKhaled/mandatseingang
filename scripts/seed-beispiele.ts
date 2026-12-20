@@ -61,11 +61,10 @@ if ((vorhanden.count ?? 0) > 0) {
   process.exit(0);
 }
 
-// KI wie konfiguriert, Standard: aufgezeichnete Antworten (Rückfall: Testmodus). Kostenpflichtige
-// Anbieter nutzt der Seed nie: Er läuft bei jedem Setup, und die Beispiele sollen gleich bleiben.
-const liveAnbieter = config.aiProvider === 'claude' || config.aiProvider === 'openai-compatible';
-const anbieter = !process.env.AI_PROVIDER?.trim() || liveAnbieter ? 'recorded' : config.aiProvider;
-if (liveAnbieter) {
+// Immer aufgezeichnete Antworten (je Anfrage ohne Aufnahme: Testmodus), unabhängig von AI_PROVIDER:
+// Der Seed läuft bei jedem Setup, die Beispiele sollen überall gleich sein und nie etwas kosten.
+const anbieter = 'recorded';
+if (config.aiProvider !== anbieter) {
   console.log(
     `Hinweis: Der Seed nutzt aufgezeichnete Antworten statt AI_PROVIDER=${config.aiProvider}.`,
   );

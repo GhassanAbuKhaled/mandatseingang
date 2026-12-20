@@ -21,8 +21,9 @@ import type {
 
 // Domänen-Speicher auf Supabase. Jeder Aufruf geht mit dem JWT des Benutzers an PostgREST: Postgres
 // sieht dessen Rolle und `auth.uid()`, RLS greift immer (Migration `…_mandatseingang.sql`). Der
-// geheime Schlüssel kommt hier nie vor. Zeitstempel, Nummern, Status, Verlauf und `vorher` setzt die
-// Datenbank (Trigger, `anfrage_oeffnen`). Verhalten und Fehler wie der Memory-Store
+// geheime Schlüssel kommt hier nie vor. Zeitstempel, Nummern, Status, Bearbeitung, Verlauf, `vorher`
+// und übernommene Werte setzt die Datenbank (Trigger, `anfrage_oeffnen`); Triagen schreibt nur der
+// KI-Dienst (`createSupabaseKiDienst`). Verhalten und Fehler wie der Memory-Store
 // (`store/memory.ts`): verbotene Wege werfen „Keine Berechtigung im Speicher: …“ schon vor der
 // Datenbank (die sie ohnehin ablehnt), Konflikte werden zu `KonfliktError`.
 
@@ -35,6 +36,11 @@ const UNIQUE_VERLETZT = '23505';
 /** Der Trigger findet die Anfrage nicht. */
 const NICHT_GEFUNDEN = 'P0002';
 
+interface BearbeitungDb {
+  geoeffnet_von: string | null;
+  zugewiesen_an: string | null;
+}
+
 interface AnfrageDb {
   id: string;
   nummer: string;
@@ -43,10 +49,16 @@ interface AnfrageDb {
   text: string;
   unternehmen: string | null;
   status: Status;
-  zugewiesen_an: string | null;
-  geoeffnet_von: string | null;
   erstellt_am: string;
+  /**
+   * Eingebettet (1:1); nur die Kanzlei liest die Tabelle, für Mandant:innen `null`. Je nach
+   * PostgREST-Version Objekt oder Liste.
+   */
+  anfragen_bearbeitung: BearbeitungDb | BearbeitungDb[] | null;
 }
+
+/** Spalten einer Anfrage samt Bearbeitung (für die Mandant:in liefert RLS keine Bearbeitung). */
+const ANFRAGE = '*, anfragen_bearbeitung(geoeffnet_von, zugewiesen_an)';
 
 interface TriageDb {
   id: string;
@@ -99,18 +111,21 @@ interface AnfrageMitEinordnungDb extends AnfrageDb {
 /** Zeitstempel der Datenbank in der Form des Memory-Stores (ISO, UTC, Millisekunden). */
 const iso = (zeit: string) => new Date(zeit).toISOString();
 
-const toAnfrage = (r: AnfrageDb): AnfrageRow => ({
-  id: r.id,
-  nummer: r.nummer,
-  mandantId: r.mandant_id,
-  betreff: r.betreff,
-  text: r.text,
-  unternehmen: r.unternehmen,
-  status: r.status,
-  zugewiesenAn: r.zugewiesen_an,
-  geoeffnetVon: r.geoeffnet_von,
-  erstelltAm: iso(r.erstellt_am),
-});
+function toAnfrage(r: AnfrageDb): AnfrageRow {
+  const bearbeitung = [r.anfragen_bearbeitung ?? []].flat()[0];
+  return {
+    id: r.id,
+    nummer: r.nummer,
+    mandantId: r.mandant_id,
+    betreff: r.betreff,
+    text: r.text,
+    unternehmen: r.unternehmen,
+    status: r.status,
+    zugewiesenAn: bearbeitung?.zugewiesen_an ?? null,
+    geoeffnetVon: bearbeitung?.geoeffnet_von ?? null,
+    erstelltAm: iso(r.erstellt_am),
+  };
+}
 
 const fehlerSchema = z.array(z.string());
 const KEINE_PRUEFUNGEN: Pruefungen = {
@@ -122,7 +137,7 @@ const TRIAGE_BESCHAEDIGT = 'Die gespeicherte Triage hat ein ungültiges Format.'
 
 /**
  * Triage aus der Datenbank, geprüft mit den Schemas des Memory-Stores (die Datenbank prüft JSON nur
- * grob; die Kanzlei und der KI-Dienst dürfen einfügen). Eine beschädigte Zeile gilt als ungültiger
+ * grob). Eine beschädigte Zeile gilt als ungültiger
  * Vorschlag, statt Eingang und Detail scheitern zu lassen. Die Schemas geben die Felder auch in der
  * Reihenfolge des Memory-Stores zurück (jsonb sortiert Schlüssel um).
  */
@@ -276,7 +291,7 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
           const klassifiziert = Boolean(f.rechtsgebiet || f.dringlichkeit);
           let query = db
             .from('anfragen')
-            .select(klassifiziert ? '*, triagen(*), entscheidungen(*)' : '*');
+            .select(klassifiziert ? `${ANFRAGE}, triagen(*), entscheidungen(*)` : ANFRAGE);
           if (!(f.alle && kanzlei)) query = query.eq('mandant_id', f.mandantId);
           if (f.status) query = query.eq('status', f.status);
           const rows = await ergebnis<AnfrageMitEinordnungDb[]>(
@@ -303,7 +318,7 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
         async get(id) {
           if (!UUID.test(id)) return null;
           const row = await ergebnis<AnfrageDb | null>(
-            db.from('anfragen').select('*').eq('id', id).maybeSingle(),
+            db.from('anfragen').select(ANFRAGE).eq('id', id).maybeSingle(),
             'Anfrage lesen',
           );
           return row ? toAnfrage(row) : null;
@@ -321,7 +336,7 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
                 text: input.text,
                 unternehmen: input.unternehmen ?? null,
               })
-              .select('*')
+              .select(ANFRAGE)
               .single(),
             'Anfrage anlegen',
           );
@@ -330,11 +345,13 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
         async oeffnen(id, personId) {
           if (!kanzlei || personId !== user.id) throw verboten('Anfrage öffnen');
           if (!UUID.test(id)) return null;
-          const rows = await ergebnis<AnfrageDb[]>(
-            db.rpc('anfrage_oeffnen', { p_id: id }),
+          const rows = await ergebnis<{ id: string }[]>(
+            db.rpc('anfrage_oeffnen', { p_id: id }).select('id'),
             'Anfrage öffnen',
           );
-          return rows[0] ? toAnfrage(rows[0]) : null;
+          // Die Bearbeitung mit eigener Abfrage: In den Aufruf eingebettet läse PostgREST sie in
+          // derselben Anweisung, also im Stand vor dem Öffnen.
+          return rows[0] ? store.anfragen.get(id) : null;
         },
       },
       triagen: {
@@ -352,16 +369,7 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
           );
           return row ? toTriage(row) : null;
         },
-        async save(anfrageId, e) {
-          // Nur die Kanzlei (RLS ebenso); die Triage beim Anlegen schreibt der KI-Dienst.
-          if (!can(user, 'triage:neu_starten')) throw verboten('Triage speichern');
-          const row = await ergebnis<TriageDb>(
-            db.from('triagen').insert(triageZeile(anfrageId, e)).select('*').single(),
-            'Triage speichern',
-            { konflikte: [SCHON_ENTSCHIEDEN], anfrageId },
-          );
-          return toTriage(row);
-        },
+        // Kein Schreibweg: Triagen fügt nur der KI-Dienst ein (RLS ebenso).
       },
       entscheidungen: {
         async list(anfrageId) {
@@ -377,8 +385,8 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
             input.entschiedenVon === user.id &&
             (input.aktion !== 'weiterleiten' || can(user, 'entscheidung:weiterleiten'));
           if (!darf) throw verboten(`Entscheidung „${input.aktion}“`);
-          // `vorher` bildet die Datenbank unter der Sperre der Anfrage aus der neuesten Triage
-          // (dieselbe Regel wie `kiEinordnung` in der Route, ohne Wettlauf).
+          // `vorher` und fehlende Werte setzt der Trigger unter der Sperre der Anfrage aus der
+          // neuesten Triage (`kiEinordnung`, `entschiedeneWerte`), ohne Wettlauf.
           const row = await ergebnis<EntscheidungDb>(
             db
               .from('entscheidungen')
@@ -438,8 +446,8 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
 }
 
 /**
- * Schreibweg der KI (`AppDeps.kiDienst`) über den technischen Benutzer mit der Rolle `ki_dienst`:
- * darf nur Triagen für offene Anfragen einfügen und nichts lesen. Deshalb ohne Rückgabe der Zeile
+ * Schreibweg der KI (`AppDeps.kiDienst`) über den technischen Benutzer mit der Rolle `ki_dienst`, der
+ * einzige für Triagen: darf nur Triagen für offene Anfragen einfügen und nichts lesen. Deshalb ohne Rückgabe der Zeile
  * (`return=minimal`): Die Kennung erzeugt der Dienst selbst; `erstelltAm` der Rückgabe ist die Uhr
  * der App, gespeichert ist die Zeit der Datenbank. `token` liefert ein gültiges Access Token, z. B.
  * `kiDienstAnmeldung(…)`. Wirft `KonfliktError`, wenn die Anfrage schon entschieden ist.

@@ -583,6 +583,29 @@ describe('startTriage', () => {
     await expectContract(res, 'startTriage');
   });
 
+  it('ohne KI-Dienst (Schreibweg der Triage): 503, die Kanzlei schreibt nicht selbst', async () => {
+    const { app, memory } = await makeTriageApp({ kiDienst: undefined });
+    const a = await anlegen(app, mara, beispiel('vorabinformation'));
+    const res = await post(app, sven, `/anfragen/${a.id}/triage`);
+    expect(res.status).toBe(503);
+    expect(await expectContract(res, 'startTriage')).toMatchObject({
+      detail: 'Für die Triage fehlen KI-Anbieter, Wissensbasis oder KI-Dienst.',
+    });
+    expect(memory.state().triagen).toEqual([]);
+  });
+
+  it('Neustart über den KI-Dienst: Antwort = gespeicherte Triage, kein Personenbezug im Verlauf', async () => {
+    const { app } = await makeTriageApp();
+    const a = await anlegen(app, mara, beispiel('vorabinformation'));
+    const res = await post(app, sven, `/anfragen/${a.id}/triage`);
+    expect(res.status).toBe(200);
+    const triage = await expectContract(res, 'startTriage');
+    const d = await detail(app, sven, a.id);
+    expect(d.triage).toEqual(triage);
+    expect(d.verlauf?.at(-1)).toMatchObject({ art: 'triage' });
+    expect(d.verlauf?.at(-1)).not.toHaveProperty('person');
+  });
+
   it('unbekannte Kennung: 404; ohne Anmeldung: 401', async () => {
     const { app } = await makeTriageApp();
     const res = await post(app, sven, '/anfragen/00000000-0000-4000-8000-00000000dead/triage');

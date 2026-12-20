@@ -4,7 +4,7 @@ import {
   createSupabaseStores,
   kiDienstAnmeldung,
 } from '../src/store/supabase.ts';
-import { mara, sven } from './helpers.ts';
+import { mara, paula, sven } from './helpers.ts';
 
 // Ohne Netz: was der Supabase-Speicher prüft, bevor er die Datenbank fragt. Das Verhalten gegen die
 // echte Datenbank prüfen die Integrationstests (apps/api/test/integration/*mandatseingang*).
@@ -29,26 +29,17 @@ describe('Supabase-Speicher: verbotene Wege wie im Memory-Store, ohne Datenbank'
   const speicher = (user: typeof mara) => createSupabaseStores(opts)(user, 'token', ctx);
   const id = '00000000-0000-4000-8000-0000000000aa';
 
-  it('Mara legt nichts für andere an, öffnet nichts und speichert keine Triage', async () => {
+  it('Mara legt nichts für andere an und öffnet nichts; Triagen schreibt niemand über den Speicher', async () => {
     await expect(
       speicher(mara).anfragen.create(sven.id, { betreff: 'abc', text: 'x'.repeat(20) }),
     ).rejects.toThrow('Keine Berechtigung im Speicher: Anfrage für eine andere Person anlegen.');
     await expect(speicher(mara).anfragen.oeffnen(id, mara.id)).rejects.toThrow(
       'Keine Berechtigung im Speicher: Anfrage öffnen.',
     );
-    await expect(
-      speicher(mara).triagen.save(id, {
-        gueltig: false,
-        fehler: [],
-        treffer: [],
-        versuche: 1,
-        pruefungen: {
-          formatGueltig: false,
-          zitate: { woertlich: 0, gesamt: 0 },
-          quellen: { ausSuche: 0, gesamt: 0 },
-        },
-      }),
-    ).rejects.toThrow('Keine Berechtigung im Speicher: Triage speichern.');
+    // Wie im Memory-Store: nur der KI-Dienst (createSupabaseKiDienst) fügt Triagen ein.
+    for (const person of [mara, sven, paula]) {
+      expect(Object.keys(speicher(person).triagen)).toEqual(['current']);
+    }
     expect(fetchSpion).not.toHaveBeenCalled();
   });
 
@@ -58,7 +49,6 @@ describe('Supabase-Speicher: verbotene Wege wie im Memory-Store, ohne Datenbank'
       rechtsgebiet: null,
       dringlichkeit: null,
       begruendung: null,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     };
     await expect(
       speicher(sven).entscheidungen.create({

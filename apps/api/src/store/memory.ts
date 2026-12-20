@@ -8,7 +8,14 @@ import {
   type StoreFactory,
 } from '../deps.ts';
 import { DEMO_PERSONEN } from '../domain/personen.ts';
-import { istOffen, STATUS_NACH_AKTION, wirksameEinordnung } from '../domain/regeln.ts';
+import {
+  entschiedeneWerte,
+  istOffen,
+  kiEinordnung,
+  REGEL_KORRIGIEREN,
+  STATUS_NACH_AKTION,
+  wirksameEinordnung,
+} from '../domain/regeln.ts';
 import { kalendertag } from '../domain/stichtag.ts';
 import type { TriageErgebnis } from '../domain/triage.ts';
 import { pruefungenSchema, trefferSchema, triageAntwortSchema } from '../domain/triage-schema.ts';
@@ -210,7 +217,16 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
     state.verlauf.push({ ...daten, id: neueId('verlauf'), zeit: zeit.toISOString() });
   };
 
-  /** Triage einfügen (für Kanzlei und KI-Dienst); Prüfen und Schreiben in einem Schritt. */
+  /** Schreibweg der KI, der einzige für Triagen (wie die Rolle `ki_dienst` in Supabase). */
+  const kiDienst: KiDienstFactory = (ctx: StoreContext) => ({
+    async speichereTriage(anfrageId, ergebnis) {
+      const a = finde(anfrageId);
+      if (!a) throw new Error(`Anfrage ${anfrageId} nicht gefunden.`);
+      return triageEinfuegen(a, ergebnis, ctx.now());
+    },
+  });
+
+  /** Triage einfügen; Prüfen und Schreiben in einem Schritt. */
   const triageEinfuegen = (a: AnfrageRow, ergebnis: TriageErgebnis, jetzt: Date): TriageRow => {
     if (entschieden(a)) throw new KonfliktError();
     const row: TriageRow = {
@@ -234,15 +250,6 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
     return clone(row);
   };
 
-  /** Schreibweg der KI: darf nur Triagen einfügen (wie die Rolle `ki_dienst` in Task 18). */
-  const kiDienst: KiDienstFactory = (ctx: StoreContext) => ({
-    async speichereTriage(anfrageId, ergebnis) {
-      const a = finde(anfrageId);
-      if (!a) throw new Error(`Anfrage ${anfrageId} nicht gefunden.`);
-      return triageEinfuegen(a, ergebnis, ctx.now());
-    },
-  });
-
   // Jede Methode läuft ohne `await` bis zum Ende durch: Prüfen und Schreiben geschehen in einem
   // Schritt, auch wenn zwei Anfragen gleichzeitig kommen (z. B. zwei Entscheidungen).
   const forUser: StoreFactory = (user, _token, ctx) => {
@@ -251,12 +258,16 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
     const sichtbar = (a: AnfrageRow) =>
       kanzlei || (can(user, 'anfrage:lesen:eigene') && a.mandantId === user.id);
     const verboten = (was: string) => new Error(`Keine Berechtigung im Speicher: ${was}.`);
+    /** Wie `anfragen_bearbeitung` in Supabase: Wer geöffnet hat und wohin weitergeleitet wurde,
+     * liest nur die Kanzlei, auch nicht die Mandant:in auf ihren eigenen Anfragen. */
+    const zeile = (a: AnfrageRow): AnfrageRow =>
+      kanzlei ? clone(a) : { ...clone(a), zugewiesenAn: null, geoeffnetVon: null };
 
     const store: Store = {
       anfragen: {
         async list(f) {
-          return clone(
-            state.anfragen.filter((a) => {
+          return state.anfragen
+            .filter((a) => {
               if (!sichtbar(a) || !((f.alle && kanzlei) || a.mandantId === f.mandantId))
                 return false;
               if (f.status && a.status !== f.status) return false;
@@ -270,17 +281,19 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
                 (!f.rechtsgebiet || e.rechtsgebiet === f.rechtsgebiet) &&
                 (!f.dringlichkeit || e.dringlichkeit === f.dringlichkeit)
               );
-            }),
-          );
+            })
+            .map(zeile);
         },
         async get(id) {
           const a = finde(id);
-          return a && sichtbar(a) ? clone(a) : null;
+          return a && sichtbar(a) ? zeile(a) : null;
         },
         async create(mandantId, input) {
           if (!can(user, 'anfrage:erstellen') || mandantId !== user.id) {
             throw verboten('Anfrage für eine andere Person anlegen');
           }
+          // Vier Stellen wie im Vertrag; danach scheitert das Anlegen (wie die Sequenz in Supabase).
+          if (state.naechsteNummer > 9999) throw new Error('Nummernkreis der Anfragen erschöpft.');
           const jetzt = ctx.now();
           const nummer = String(state.naechsteNummer++).padStart(4, '0');
           const row: AnfrageRow = {
@@ -298,7 +311,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
           state.anfragen.push(row);
           verlaufNeu({ anfrageId: row.id, personId: mandantId, art: 'eingegangen' }, jetzt);
           save();
-          return clone(row);
+          return zeile(row);
         },
         async oeffnen(id, personId) {
           if (!kanzlei || personId !== user.id) throw verboten('Anfrage öffnen');
@@ -318,21 +331,13 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
             geaendert = true;
           }
           if (geaendert) save();
-          return clone(a);
+          return zeile(a);
         },
       },
       triagen: {
+        // Kein Schreibweg für Personen: Jede Triage speichert der KI-Dienst (wie RLS in Supabase).
         async current(anfrageId) {
           return triageSichtbar ? clone(neuesteTriage(anfrageId)) : null;
-        },
-        async save(anfrageId, ergebnis) {
-          // Wie RLS in Task 18: nur die Kanzlei. Mandant:innen nie, auch nicht für die eigene
-          // Anfrage; sonst könnten sie (in Supabase direkt über die Datenbank) eine Einschätzung
-          // fälschen. Die Triage beim Anlegen schreibt der KI-Dienst.
-          if (!can(user, 'triage:neu_starten')) throw verboten('Triage speichern');
-          const a = finde(anfrageId);
-          if (!a) throw new Error(`Anfrage ${anfrageId} nicht gefunden.`);
-          return triageEinfuegen(a, ergebnis, ctx.now());
         },
       },
       entscheidungen: {
@@ -347,11 +352,19 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
             input.entschiedenVon === user.id &&
             (input.aktion !== 'weiterleiten' || can(user, 'entscheidung:weiterleiten'));
           if (!darf) throw verboten(`Entscheidung „${input.aktion}“`);
+          // Wie der Trigger in Supabase: vor dem Auffüllen, korrigieren braucht eine eigene Angabe.
+          if (input.aktion === 'korrigieren' && !input.rechtsgebiet && !input.dringlichkeit) {
+            throw new Error(REGEL_KORRIGIEREN);
+          }
           const a = finde(input.anfrageId);
           if (!a) throw new Error(`Anfrage ${input.anfrageId} nicht gefunden.`);
           if (entschieden(a)) throw new KonfliktError();
+          // Im selben Schritt wie das Schreiben: `vorher` und übernommene Werte aus derselben Triage.
+          const vorher = kiEinordnung(neuesteTriage(a.id));
           const row: EntscheidungRow = {
             ...clone(input),
+            ...entschiedeneWerte(input, vorher),
+            vorher,
             id: neueId('entscheidung'),
             erstelltAm: ctx.now().toISOString(),
           };

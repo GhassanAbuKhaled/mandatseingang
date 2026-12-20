@@ -14,9 +14,7 @@ import {
 } from '../domain/mapper.ts';
 import {
   BEREITS_ENTSCHIEDEN,
-  entschiedeneWerte,
   istOffen,
-  kiEinordnung,
   pruefeEntscheidung,
   type EntscheidungNeu,
 } from '../domain/regeln.ts';
@@ -220,18 +218,23 @@ export function anfragenRoutes(deps: AppDeps) {
       const row = await ladeAnfrage(c);
       if (!row) return nichtGefunden(c);
       if (!istOffen(row.status)) return problem(c, 409, 'Konflikt', BEREITS_ENTSCHIEDEN);
-      if (!deps.ai || !deps.retriever) {
+      if (!deps.ai || !deps.retriever || !deps.kiDienst) {
         return problem(
           c,
           503,
           'KI nicht eingerichtet',
-          'Für die Triage fehlen KI-Anbieter oder Wissensbasis.',
+          'Für die Triage fehlen KI-Anbieter, Wissensbasis oder KI-Dienst.',
         );
       }
       const ergebnis = await triageErstellen(row, deps.ai, deps.retriever);
       try {
-        // Der Speicher prüft erneut: Wurde entschieden, während die KI rechnete, gilt die Entscheidung.
-        return c.json(toTriage(await c.var.store.triagen.save(row.id, ergebnis)));
+        // Gespeichert wird über den KI-Dienst (die Kanzlei hat oben `triage:neu_starten` gezeigt):
+        // Personen schreiben nie selbst einen KI-Vorschlag. Er prüft erneut: Wurde entschieden,
+        // während die KI rechnete, gilt die Entscheidung.
+        const gespeichert = await deps.kiDienst({ now }).speichereTriage(row.id, ergebnis);
+        // Antwort aus dem Speicher der Kanzlei (Zeit der Datenbank), solange keine neuere kam.
+        const aktuell = await c.var.store.triagen.current(row.id);
+        return c.json(toTriage(aktuell?.id === gespeichert.id ? aktuell : gespeichert));
       } catch (error) {
         if (error instanceof KonfliktError) return problem(c, 409, 'Konflikt', error.message);
         throw error;
@@ -250,23 +253,21 @@ export function anfragenRoutes(deps: AppDeps) {
         const store = c.var.store;
         const row = await ladeAnfrage(c);
         if (!row) return nichtGefunden(c);
-        const [triage, personen] = await Promise.all([
-          store.triagen.current(row.id),
-          store.personen.list(),
-        ]);
+        const personen = await store.personen.list();
         const kanzleiIds = personen.filter((p) => p.rolle !== 'mandant').map((p) => p.id);
         const regel = pruefeEntscheidung(input, { kanzleiIds });
         if (regel) return ungueltig(c, regel);
-        const vorher = kiEinordnung(triage);
         try {
+          // Nur die Angaben der Person: `vorher` und fehlende Werte setzt der Speicher im selben
+          // Schritt aus der neuesten Triage (Supabase: Trigger unter der Sperre der Anfrage).
           await store.entscheidungen.create({
             anfrageId: row.id,
             aktion: input.aktion,
-            ...entschiedeneWerte(input, vorher),
+            rechtsgebiet: input.rechtsgebiet ?? null,
+            dringlichkeit: input.dringlichkeit ?? null,
             begruendung: input.begruendung?.trim() || null,
             an: input.aktion === 'weiterleiten' ? (input.an ?? null) : null,
             entschiedenVon: user.id,
-            vorher,
           });
         } catch (error) {
           if (error instanceof KonfliktError) return problem(c, 409, 'Konflikt', error.message);

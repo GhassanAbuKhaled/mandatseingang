@@ -46,22 +46,23 @@ export interface Store {
     oeffnen(id: string, personId: string): Promise<AnfrageRow | null>;
   };
   triagen: {
-    /** Neueste Triage der Anfrage. */
-    current(anfrageId: string): Promise<TriageRow | null>;
     /**
-     * Neue Triage durch die Kanzlei (`triage:neu_starten`), mit Verlaufseintrag; der Status
-     * bleibt. Mandant:innen schreiben nie Triagen, auch nicht für die eigene Anfrage (die beim
-     * Anlegen schreibt der `KiDienst`). Wirft `KonfliktError`, wenn die Anfrage entschieden ist.
+     * Neueste Triage der Anfrage. Schreiben kann sie über den Speicher niemand: Jede Triage (beim
+     * Anlegen und beim Neustart durch die Kanzlei) speichert der `KiDienst`.
      */
-    save(anfrageId: string, e: TriageErgebnis): Promise<TriageRow>;
+    current(anfrageId: string): Promise<TriageRow | null>;
   };
   entscheidungen: {
     list(anfrageId: string): Promise<EntscheidungRow[]>;
     /**
      * Atomar: wirft `KonfliktError`, wenn die Anfrage schon entschieden oder nicht `neu` /
      * `in_pruefung` ist. Setzt Status (und `zugewiesenAn` bei `weiterleiten`) und Verlauf.
+     * `rechtsgebiet` und `dringlichkeit` sind die Angaben der Person; `vorher` bildet der Speicher
+     * im selben Schritt aus der neuesten Triage und füllt daraus fehlende Werte (außer beim
+     * Ablehnen, `entschiedeneWerte`). So passen beide zusammen, auch wenn gerade eine neue Triage
+     * kommt.
      */
-    create(input: Omit<EntscheidungRow, 'id' | 'erstelltAm'>): Promise<EntscheidungRow>;
+    create(input: Omit<EntscheidungRow, 'id' | 'erstelltAm' | 'vorher'>): Promise<EntscheidungRow>;
     /** Alle Entscheidungen, älteste zuerst. */
     listAll(): Promise<EntscheidungRow[]>;
   };
@@ -95,10 +96,11 @@ export interface StoreContext {
 export type StoreFactory = (user: AuthUser, token: string, ctx: StoreContext) => Store;
 
 /**
- * Eigener Schreibweg der KI mit den geringsten Rechten: speichert die Triage beim Anlegen, nie über
- * den Speicher der aufrufenden Mandant:in. In Supabase (Task 18) ein technischer Benutzer mit der
- * Rolle `ki_dienst`, der nur Triagen einfügen darf; im Memory-Store ein Schreiber auf demselben
- * Zustand. Wirft `KonfliktError`, wenn die Anfrage schon entschieden ist.
+ * Eigener Schreibweg der KI mit den geringsten Rechten und der einzige für Triagen: beim Anlegen
+ * (statt über den Speicher der Mandant:in) und beim Neustart (die Route prüft vorher
+ * `triage:neu_starten`). Personen schreiben so nie selbst einen „KI-Vorschlag“. In Supabase ein
+ * technischer Benutzer mit der Rolle `ki_dienst`, der nur Triagen einfügen darf; im Memory-Store ein
+ * Schreiber auf demselben Zustand. Wirft `KonfliktError`, wenn die Anfrage schon entschieden ist.
  */
 export interface KiDienst {
   speichereTriage(anfrageId: string, e: TriageErgebnis): Promise<TriageRow>;
@@ -112,7 +114,7 @@ export interface AppDeps {
   ai?: AiProvider;
   /** Suche über die Wissensbasis für die Triage. Ohne `ai` und `retriever` keine Triage. */
   retriever?: Retriever;
-  /** Schreibweg der Triage beim Anlegen. Ohne ihn keine Triage beim Anlegen (die Kanzlei startet sie). */
+  /** Schreibweg jeder Triage. Ohne ihn keine Triage (beim Anlegen nicht, Neustart: 503). */
   kiDienst?: KiDienstFactory;
   /** Uhr für Zeitstempel (Eingang, Verlauf, Entscheidungen, Export). Standard: echte Zeit. */
   now?: () => Date;

@@ -283,7 +283,8 @@ describe('Beschädigte Triage in der Datenbank', () => {
     const { error } = await admin.from('triagen').insert({
       anfrage_id: data!.id,
       gueltig: true,
-      ergebnis: { antwort: { rechtsgebiet: 'steuerrecht' } },
+      // Besteht die grobe Prüfung der Datenbank (Werte des Vertrags), nicht das Schema der App.
+      ergebnis: { antwort: { rechtsgebiet: 'arbeitsrecht', dringlichkeit: 'hoch' } },
       treffer: [{ passage: 'kaputt' }],
       pruefungen: {},
       modell: 'x',
@@ -366,6 +367,34 @@ describe('Rechte und Konflikte über Supabase', () => {
     await expectContract(res, 'startTriage');
   });
 
+  it('ohne KI-Dienst: startTriage 503, auch mit KI (die Kanzlei schreibt nie selbst)', async () => {
+    const ohneDienst = createApp({
+      auth: createSupabaseAuth(options),
+      stores: createSupabaseStores(options),
+      ai: ki,
+      retriever: await wissensSuche(),
+      heute: () => DEMO_STICHTAG,
+    });
+    const a = await anlegen();
+    const vorher = await admin
+      .from('triagen')
+      .select('*', { count: 'exact', head: true })
+      .eq('anfrage_id', a.id);
+    const res = await anfrageAn(
+      ohneDienst,
+      tokens.sachbearbeitung,
+      'POST',
+      `/anfragen/${a.id}/triage`,
+    );
+    expect(res.status).toBe(503);
+    await expectContract(res, 'startTriage');
+    const nachher = await admin
+      .from('triagen')
+      .select('*', { count: 'exact', head: true })
+      .eq('anfrage_id', a.id);
+    expect(nachher.count).toBe(vorher.count);
+  });
+
   it('KI-Dienst mit Maras Token: RLS lehnt ab, die Anfrage bleibt ohne Triage gespeichert', async () => {
     const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -441,15 +470,13 @@ describe('Supabase-Speicher direkt (Fehler wie im Memory-Store)', () => {
     await expect(speicher(sven).anfragen.oeffnen(a.id, paula.id)).rejects.toThrow(
       'Keine Berechtigung im Speicher: Anfrage öffnen.',
     );
-    await expect(speicher(mara).triagen.save(a.id, ergebnis)).rejects.toThrow(
-      'Keine Berechtigung im Speicher: Triage speichern.',
-    );
+    // Triagen schreibt nur der KI-Dienst: Der Speicher hat dafür gar keinen Weg.
+    expect(Object.keys(speicher(sven).triagen)).toEqual(['current']);
     const basis = {
       anfrageId: a.id,
       rechtsgebiet: null,
       dringlichkeit: null,
       begruendung: null,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     };
     await expect(
       speicher(sven).entscheidungen.create({
@@ -503,10 +530,93 @@ describe('Supabase-Speicher direkt (Fehler wie im Memory-Store)', () => {
       begruendung: 'Kein Mandat.',
       an: null,
       entschiedenVon: sven.id,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
     });
     await expect(kiDienst.speichereTriage(a.id, ergebnis)).rejects.toBeInstanceOf(KonfliktError);
-    await expect(speicher(sven).triagen.save(a.id, ergebnis)).rejects.toBeInstanceOf(KonfliktError);
+  });
+
+  it('Bearbeitung (geöffnet von, weitergeleitet an): Kanzlei liest sie, Mara auch für die eigene nicht', async () => {
+    const a = await neueAnfrage();
+    expect(await speicher(sven).anfragen.oeffnen(a.id, sven.id)).toMatchObject({
+      status: 'in_pruefung',
+      geoeffnetVon: sven.id,
+      zugewiesenAn: null,
+    });
+    await speicher(paula).entscheidungen.create({
+      anfrageId: a.id,
+      aktion: 'weiterleiten',
+      rechtsgebiet: null,
+      dringlichkeit: null,
+      begruendung: null,
+      an: sven.id,
+      entschiedenVon: paula.id,
+    });
+    const bearbeitung = { geoeffnetVon: sven.id, zugewiesenAn: sven.id };
+    expect(await speicher(paula).anfragen.get(a.id)).toMatchObject(bearbeitung);
+    expect(await speicher(sven).anfragen.list({ alle: true, mandantId: sven.id })).toContainEqual(
+      expect.objectContaining({ id: a.id, ...bearbeitung }),
+    );
+    const ohne = { geoeffnetVon: null, zugewiesenAn: null };
+    expect(await speicher(mara).anfragen.get(a.id)).toMatchObject({
+      status: 'weitergeleitet',
+      ...ohne,
+    });
+    expect(await speicher(mara).anfragen.list({ alle: false, mandantId: mara.id })).toContainEqual(
+      expect.objectContaining({ id: a.id, ...ohne }),
+    );
+  });
+
+  it('Entscheidung: fehlende Werte und vorher aus derselben (neuesten) Triage, wie im Memory-Store', async () => {
+    const gueltig: TriageErgebnis = {
+      gueltig: true,
+      antwort: {
+        rechtsgebiet: 'vergaberecht',
+        dringlichkeit: 'hoch',
+        dringlichkeitGrund: 'Die Wartefrist läuft.',
+        zusammenfassung: 'Zuschlag an einen Mitbewerber angekündigt.',
+        fristen: [],
+        offeneFragen: [],
+        quellen: [],
+      },
+      treffer: [],
+      modell: 'mock',
+      herkunft: 'regelbasiert',
+      versuche: 1,
+      pruefungen: {
+        formatGueltig: true,
+        zitate: { woertlich: 0, gesamt: 0 },
+        quellen: { ausSuche: 0, gesamt: 0 },
+      },
+    };
+    const a = await neueAnfrage();
+    await kiDienst.speichereTriage(a.id, gueltig);
+    const row = await speicher(sven).entscheidungen.create({
+      anfrageId: a.id,
+      aktion: 'korrigieren',
+      rechtsgebiet: null,
+      dringlichkeit: 'niedrig',
+      begruendung: null,
+      an: null,
+      entschiedenVon: sven.id,
+    });
+    const vorschlag = { rechtsgebiet: 'vergaberecht', dringlichkeit: 'hoch' };
+    expect(row).toMatchObject({
+      rechtsgebiet: 'vergaberecht',
+      dringlichkeit: 'niedrig',
+      vorher: vorschlag,
+    });
+    const b = await neueAnfrage();
+    await kiDienst.speichereTriage(b.id, gueltig);
+    await expect(
+      speicher(sven).entscheidungen.create({
+        anfrageId: b.id,
+        aktion: 'korrigieren',
+        rechtsgebiet: null,
+        dringlichkeit: null,
+        begruendung: null,
+        an: null,
+        entschiedenVon: sven.id,
+      }),
+    ).rejects.toThrow(/korrigieren/);
   });
 
   it('unbekannte Anfrage: Fehler beim Speichern der Triage, null beim Öffnen', async () => {

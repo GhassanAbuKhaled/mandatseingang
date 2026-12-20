@@ -216,7 +216,7 @@ export const spec = {
       "post": {
         "operationId": "startTriage",
         "summary": "KI-Triage starten",
-        "description": "Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das\nErgebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`\ngeliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits\nentschiedene Anfragen: 409. Ohne eingerichtete KI oder Wissensbasis: 503.\n",
+        "description": "Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das\nErgebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`\ngeliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits\nentschiedene Anfragen: 409. Gespeichert wird über den Schreibweg der KI, nicht mit den\nRechten der Person. Ohne eingerichtete KI, Wissensbasis oder diesen Schreibweg: 503.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AnfrageId"

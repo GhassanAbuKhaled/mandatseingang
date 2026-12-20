@@ -51,11 +51,19 @@ export function kiEinordnung(triage: TriageRow | null): Einordnung {
     : { rechtsgebiet: null, dringlichkeit: null };
 }
 
+/** Angaben der Person zur Entscheidung (Werte fehlen oder sind `null`). */
+export interface Angaben {
+  aktion: Aktion;
+  rechtsgebiet?: Einordnung['rechtsgebiet'] | undefined;
+  dringlichkeit?: Einordnung['dringlichkeit'] | undefined;
+}
+
 /**
  * Werte, die mit der Entscheidung gespeichert werden: die Angaben der Person, fehlende aus dem
- * KI-Vorschlag (`vorher`). Beim Ablehnen nur, was die Person angibt.
+ * KI-Vorschlag (`vorher`). Beim Ablehnen nur, was die Person angibt. Wenden die Speicher an (in
+ * Supabase der Trigger der Entscheidungen), im selben Schritt, in dem sie `vorher` bilden.
  */
-export function entschiedeneWerte(input: EntscheidungNeu, vorher: Einordnung): Einordnung {
+export function entschiedeneWerte<T extends Angaben>(input: T, vorher: Einordnung): Einordnung {
   if (input.aktion === 'ablehnen') {
     return { rechtsgebiet: input.rechtsgebiet ?? null, dringlichkeit: input.dringlichkeit ?? null };
   }

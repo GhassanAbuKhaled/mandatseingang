@@ -124,7 +124,8 @@ export interface paths {
          * @description Nur Kanzlei. Sucht Quellen in der Wissensbasis und erstellt den KI-Vorschlag neu. Das
          *     Ergebnis wird gespeichert; ein ungültiger Vorschlag wird mit `gueltig: false` und `fehler`
          *     geliefert, nicht als Fehlerstatus. Der Status der Anfrage ändert sich nicht. Bereits
-         *     entschiedene Anfragen: 409. Ohne eingerichtete KI oder Wissensbasis: 503.
+         *     entschiedene Anfragen: 409. Gespeichert wird über den Schreibweg der KI, nicht mit den
+         *     Rechten der Person. Ohne eingerichtete KI, Wissensbasis oder diesen Schreibweg: 503.
          */
         post: operations["startTriage"];
         delete?: never;
