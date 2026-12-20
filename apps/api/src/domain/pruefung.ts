@@ -31,10 +31,31 @@ export function normalize(text: string): string {
 /** Vergleichsform des Texts, wie das Modell ihn im Prompt sah. */
 const vergleichstext = (text: string) => normalize(sanitizeForPrompt(text));
 
-/** Steht das Zitat wörtlich im (vergleichbar gemachten) Anfragetext? Leere Zitate zählen nicht. */
-function zitatGefunden(zitat: string, text: string): boolean {
+/** Kürzere Zitate belegen nichts (ein Buchstabe oder ein Wortrest stünde fast überall). */
+const MIN_ZITAT = 8;
+
+const istWortzeichen = (zeichen: string | undefined) =>
+  zeichen !== undefined && /[\p{L}\p{N}]/u.test(zeichen);
+
+/** Kommt `zitat` in `text` vor, ohne mitten in einem Wort zu beginnen oder zu enden? */
+function anWortgrenzen(zitat: string, text: string): boolean {
+  for (let i = text.indexOf(zitat); i !== -1; i = text.indexOf(zitat, i + 1)) {
+    const anfang = !(istWortzeichen(text[i - 1]) && istWortzeichen(zitat[0]));
+    const ende = !(istWortzeichen(zitat.at(-1)) && istWortzeichen(text[i + zitat.length]));
+    if (anfang && ende) return true;
+  }
+  return false;
+}
+
+/**
+ * Fehlertext für ein Zitat oder `null`: nach `normalize` mindestens 8 Zeichen und wörtlich an
+ * Wortgrenzen im (vergleichbar gemachten) Anfragetext.
+ */
+function zitatFehler(zitat: string, text: string): string | null {
   const z = vergleichstext(zitat);
-  return z.length > 0 && text.includes(z);
+  if ([...z].length < MIN_ZITAT)
+    return `Zitat zu kurz (mindestens ${MIN_ZITAT} Zeichen): "${zitat}"`;
+  return anWortgrenzen(z, text) ? null : `Zitat nicht im Anfragetext gefunden: "${zitat}"`;
 }
 
 /** Alle Quellen-IDs der Antwort (`quellen` und `fristen[].quelleId`), ohne Doppelte. */
@@ -46,16 +67,17 @@ const verwendeteQuellen = (antwort: TriageAntwort) => [
 ];
 
 /**
- * Prüft, was zod nicht prüfen kann: Zitate wörtlich im Anfragetext, Quellen nur aus den
- * gefundenen Passagen, Daten im Kalender. Liefert deutsche Fehlertexte (leer = bestanden).
+ * Prüft, was zod nicht prüfen kann: Zitate wörtlich im Anfragetext (an Wortgrenzen, ab 8 Zeichen),
+ * Quellen nur aus den gefundenen Passagen, Daten im Kalender. Liefert deutsche Fehlertexte (leer =
+ * bestanden).
  */
 export function pruefeTriage(antwort: TriageAntwort, ctx: PruefKontext): string[] {
   const text = vergleichstext(ctx.text);
   const treffer = new Set(ctx.trefferIds);
   const fehler: string[] = [];
   for (const f of antwort.fristen) {
-    if (!zitatGefunden(f.zitat, text))
-      fehler.push(`Zitat nicht im Anfragetext gefunden: "${f.zitat}"`);
+    const zitat = zitatFehler(f.zitat, text);
+    if (zitat) fehler.push(zitat);
     if (f.datum !== null && !istKalenderdatum(f.datum)) fehler.push(`Ungültiges Datum: ${f.datum}`);
     if (f.quelleId !== null && !treffer.has(f.quelleId))
       fehler.push(`Quelle nicht unter den gefundenen Passagen: ${f.quelleId}`);
@@ -82,7 +104,7 @@ export function zaehlePruefungen(antwort: TriageAntwort | null, ctx: PruefKontex
   return {
     formatGueltig: true,
     zitate: {
-      woertlich: zitate.filter((z) => zitatGefunden(z, text)).length,
+      woertlich: zitate.filter((z) => zitatFehler(z, text) === null).length,
       gesamt: zitate.length,
     },
     quellen: { ausSuche: quellen.filter((id) => treffer.has(id)).length, gesamt: quellen.length },

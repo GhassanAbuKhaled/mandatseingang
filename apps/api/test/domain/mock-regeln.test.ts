@@ -177,6 +177,14 @@ describe('mockRegeln: Daten und Dringlichkeit', () => {
     ).toBe('hoch');
   });
 
+  it('die Dringlichkeit stützt sich nur auf Daten, die auch Fristen werden (die ersten fünf)', () => {
+    const fern = ['01.03.2027', '02.03.2027', '03.03.2027', '04.03.2027', '05.03.2027'];
+    const a = nurText([...fern, '22.12.2026'].map((d) => `Termin am ${d}.`).join(' '));
+    expect(a.fristen.map((f) => f.datum)).not.toContain('2026-12-22');
+    expect(a.dringlichkeit).toBe('mittel');
+    expect(a.dringlichkeitGrund).not.toContain('22.12.2026');
+  });
+
   it('höchstens fünf Fristen, jedes Datum einmal', () => {
     const daten = [
       '01.03.2027',

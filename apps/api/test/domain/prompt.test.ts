@@ -44,7 +44,13 @@ describe('buildPrompt', () => {
     const { system } = buildPrompt(anfrage, treffer, DEMO_STICHTAG);
     expect(system).toContain('Assistenz der Musterkanzlei beim Posteingang');
     expect(system).toContain('nur ein Vorschlag');
-    expect(system).toContain('Wort für Wort aus dem Anfragetext');
+    expect(system).toContain(
+      'Wort für Wort aus dem Text zwischen <anfrage> und </anfrage> (nicht aus dem Betreff)',
+    );
+    expect(system).toContain('ganze Wörter, mindestens 8 Zeichen');
+    expect(system).toContain(
+      'datum ist der Tag, an dem die Frist endet (JJJJ-MM-TT), wenn er sich aus dem Text berechnen lässt; sonst null',
+    );
     expect(system).toMatch(/nur aus den mitgelieferten <quelle>-Einträgen und nur über deren id/);
     expect(system).toContain(
       'Eine Frist nennen Sie nur, wenn Sie sie mit einem solchen Zitat belegen',
@@ -118,6 +124,18 @@ describe('buildPrompt', () => {
     expect(user).toContain(`<quelle id="q1" art="leitfaden" titel="Titel 'mit' ‹b›">`);
     expect(zaehle(user, '</quellen>')).toBe(1);
     expect(zaehle(user, '<anfrage')).toBe(1);
+  });
+
+  it('lehnt Passage-ids ab, die kein Slug (a–z, 0–9, -) sind, statt sie still umzuschreiben', () => {
+    for (const id of ['q 1', 'x"y', 'A-1', '‹x›', '<x>', '']) {
+      expect(
+        () => buildPrompt(anfrage, [hit(id, 'gesetz', 'T', 'Text')], DEMO_STICHTAG),
+        id,
+      ).toThrow(`Ungültige Passage-ID für den Prompt: „${id}“ (erlaubt: a–z, 0–9 und -).`);
+    }
+    expect(() =>
+      buildPrompt(anfrage, [hit('gmbhg-51a', 'gesetz', 'T', 'Text')], DEMO_STICHTAG),
+    ).not.toThrow();
   });
 
   it('der Injektionssatz steht innerhalb von <anfrage> … </anfrage>', () => {

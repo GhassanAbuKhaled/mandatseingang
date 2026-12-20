@@ -152,7 +152,8 @@ export function mockRegeln(heute: Date): (req: StructuredRequest) => TriageAntwo
   return (req) => {
     const { betreff, text, quellenIds } = liesPrompt(req.user);
     const { gebiet, treffer } = einordnen(`${betreff}\n${text}`);
-    const daten = datenImText(text);
+    // Nur die ersten fünf Daten werden Fristen; die Dringlichkeit stützt sich auf genau diese.
+    const daten = datenImText(text).slice(0, 5);
     const bald = daten
       .map((d) => d.datum)
       .filter((datum) => {
@@ -178,7 +179,7 @@ export function mockRegeln(heute: Date): (req: StructuredRequest) => TriageAntwo
       dringlichkeitGrund,
       zusammenfassung:
         `Regelbasierte Einordnung ohne KI: ${einordnung}. Betreff: „${betreff}“.`.slice(0, 600),
-      fristen: daten.slice(0, 5).map(({ datum, satz }) => ({
+      fristen: daten.map(({ datum, satz }) => ({
         beschreibung:
           'Datum aus dem Anfragetext; welche Frist daran hängt, bestimmt der Testmodus nicht.',
         kurz: 'Datum im Anfragetext',

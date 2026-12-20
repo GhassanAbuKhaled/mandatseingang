@@ -56,15 +56,32 @@ describe('pruefeTriage', () => {
     ]);
   });
 
-  it('Zitate müssen wörtlich sein: andere Groß-/Kleinschreibung oder ein leeres Zitat zählen nicht', () => {
+  it('Zitate müssen wörtlich sein: andere Groß-/Kleinschreibung zählt nicht', () => {
     const fehler = pruefeTriage(
-      antwort({ fristen: [frist({ zitat: 'Am 14.12.2026 haben wir' }), frist({ zitat: ' \n ' })] }),
+      antwort({ fristen: [frist({ zitat: 'Am 14.12.2026 haben wir' })] }),
       ctx,
     );
-    expect(fehler).toEqual([
-      'Zitat nicht im Anfragetext gefunden: "Am 14.12.2026 haben wir"',
-      'Zitat nicht im Anfragetext gefunden: " \n "',
-    ]);
+    expect(fehler).toEqual(['Zitat nicht im Anfragetext gefunden: "Am 14.12.2026 haben wir"']);
+  });
+
+  it('Zitate brauchen nach normalize mindestens 8 Zeichen', () => {
+    for (const zitat of ['ab', 'e', ' \n ', 'Angebot', '  Angebot  ']) {
+      expect(pruefeTriage(antwort({ fristen: [frist({ zitat })] }), ctx), zitat).toEqual([
+        `Zitat zu kurz (mindestens 8 Zeichen): "${zitat}"`,
+      ]);
+    }
+    expect(pruefeTriage(antwort({ fristen: [frist({ zitat: 'erhalten' })] }), ctx)).toEqual([]);
+  });
+
+  it('Zitate stehen an Wortgrenzen: Anfang und Ende nicht mitten in einem Wort', () => {
+    for (const zitat of ['rücksichtigt. Als Grund', 'haben wir per E-Ma', 'nnt die Vergabestel']) {
+      expect(pruefeTriage(antwort({ fristen: [frist({ zitat })] }), ctx), zitat).toEqual([
+        `Zitat nicht im Anfragetext gefunden: "${zitat}"`,
+      ]);
+    }
+    for (const zitat of ['„Information“ erhalten', 'nicht berücksichtigt.', 'Preisblatt.']) {
+      expect(pruefeTriage(antwort({ fristen: [frist({ zitat })] }), ctx), zitat).toEqual([]);
+    }
   });
 
   it('prüft Zitate gegen den bereinigten Text, wie ihn das Modell sah (‹ › statt < >)', () => {
@@ -113,6 +130,17 @@ describe('zaehlePruefungen', () => {
       zitate: { woertlich: 0, gesamt: 0 },
       quellen: { ausSuche: 0, gesamt: 0 },
     });
+  });
+
+  it('zu kurze Zitate und Wortfragmente zählen nicht als wörtlich', () => {
+    const a = antwort({
+      fristen: [
+        frist({ zitat: 'ab' }),
+        frist({ zitat: 'erhalten' }),
+        frist({ zitat: 'rücksichtigt' }),
+      ],
+    });
+    expect(zaehlePruefungen(a, ctx).zitate).toEqual({ woertlich: 1, gesamt: 3 });
   });
 
   it('zählt wörtliche Zitate und Quellen aus der Suche (Quellen ohne Doppelte)', () => {
