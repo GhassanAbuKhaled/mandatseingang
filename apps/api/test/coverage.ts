@@ -10,6 +10,9 @@ export const COVERAGE_FILE = join(
 );
 
 export function record(entry: string): void {
+  // Die Integrationstests prüfen ihre Antworten auch per expectContract, zählen aber nicht mit:
+  // Sonst könnte ein paralleler Integrationslauf fehlende Unit-Tests verdecken.
+  if (process.env.CONTRACT_COVERAGE === 'off') return;
   mkdirSync(dirname(COVERAGE_FILE), { recursive: true });
   appendFileSync(COVERAGE_FILE, `${entry}\n`);
 }

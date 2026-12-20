@@ -9,6 +9,7 @@
   "dependencies": {
     "@plattform/auth": "*",
     "@plattform/contract": "*",
+    "@supabase/supabase-js": "^2.120.1",
     "hono": "^5.0.3"
   }
 }

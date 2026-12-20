@@ -15,10 +15,12 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@supabase/supabase-js": "^2.120.1",
     "@types/node": "^24",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
