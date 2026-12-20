@@ -33,10 +33,11 @@ function runOrFail(label, command, args, hint, options) {
 
 // 1. Voraussetzungen: alles prüfen, dann alle Probleme auf einmal melden.
 const problems = [];
-const nodeMajor = Number(process.versions.node.split('.')[0]);
-if (nodeMajor < 24) {
+// 24.2: `import.meta.main` (Skripte) gibt es erst ab dieser Version.
+const [nodeMajor = 0, nodeMinor = 0] = process.versions.node.split('.').map(Number);
+if (nodeMajor < 24 || (nodeMajor === 24 && nodeMinor < 2)) {
   problems.push([
-    `Node ${process.versions.node} ist zu alt (benötigt: 24 oder neuer).`,
+    `Node ${process.versions.node} ist zu alt (benötigt: 24.2 oder neuer).`,
     'Installieren Sie Node 24 (https://nodejs.org) oder wechseln Sie mit `nvm install 24`.',
   ]);
 }

@@ -4,7 +4,7 @@ Vorlage für KI-gestützte Prototypen – mit Login, Rollen, Datenvertrag, KI-Ba
 
 ## Voraussetzungen
 
-- Node 24 oder neuer
+- Node 24.2 oder neuer (`.nvmrc`)
 - Docker (für das lokale Supabase)
 - [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
 

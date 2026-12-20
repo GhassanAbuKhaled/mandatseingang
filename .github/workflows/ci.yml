@@ -18,7 +18,13 @@
 #   deploy       Veröffentlicht auf GitHub Pages. Läuft in der Umgebung `produktion`: ohne Freigabe
 #                durch die dort eingetragene Person wird nichts veröffentlicht.
 #   release      Legt Tag und GitHub-Release an; die Notizen sind die Commit-Titel seit dem letzten
-#                Release (beim ersten Release alle Commits).
+#                Release (beim ersten Release alle Commits). Gibt es das Release schon (Lauf
+#                wiederholt), passiert nichts.
+#
+# Gleichzeitige Läufe: Ein neuer Push auf denselben Pull Request bricht dessen alten Lauf ab. Läufe
+# auf main haben je eine eigene Gruppe und laufen zu Ende; ein Lauf, der auf die Freigabe in
+# `produktion` wartet, hält spätere Läufe also nicht auf. Deploys laufen nacheinander (Gruppe
+# `pages`), ein laufender Deploy wird nie abgebrochen.
 #
 # Einmalige Einstellungen auf GitHub (macht der Besitzer; dieser Workflow ändert nichts davon):
 #   1. Settings → Pages → Source: „GitHub Actions“.
@@ -41,13 +47,13 @@ on:
 permissions:
   contents: read
 
-# Neuer Push auf denselben Pull Request bricht den alten Lauf ab; auf main läuft jeder Lauf zu Ende.
+# Pull Requests: eine Gruppe pro Branch, der neue Lauf bricht den alten ab. Sonst (main, manuell):
+# eine Gruppe pro Lauf, damit ein auf Freigabe wartender Deploy keine späteren Läufe blockiert.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  NODE_VERSION: '24'
   # Version der Supabase CLI, mit der supabase/config.toml erzeugt wurde.
   SUPABASE_CLI_VERSION: '2.98.2'
 
@@ -62,7 +68,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Generierte Vertragstypen sind aktuell
@@ -104,7 +110,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - uses: supabase/setup-cli@v3
@@ -137,7 +143,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -193,7 +199,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - name: Version berechnen
@@ -215,6 +221,8 @@ jobs:
   deploy:
     name: deploy
     needs: pages-build
+    # Eigene Bedingung: Das bei Push übersprungene `contract` würde den Job sonst mit überspringen.
+    if: ${{ !cancelled() && !failure() && needs.pages-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -223,7 +231,7 @@ jobs:
     environment:
       name: produktion # Freigabe durch die Person, die dort als „Required reviewer“ steht
       url: ${{ steps.pages.outputs.page_url }}
-    # Nur ein Deploy gleichzeitig, ein laufender wird nie abgebrochen.
+    # Nur ein Deploy gleichzeitig, ein laufender wird nie abgebrochen (unabhängig von der Gruppe oben).
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -234,6 +242,9 @@ jobs:
   release:
     name: release
     needs: [pages-build, deploy]
+    if: >-
+      ${{ !cancelled() && !failure()
+      && needs.pages-build.result == 'success' && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -248,6 +259,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.pages-build.outputs.version }}
         run: |
+          # Wiederholter Lauf (gleiche Laufnummer, also gleiche Version): Release gibt es schon.
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${VERSION} gibt es schon, nichts zu tun."
+            exit 0
+          fi
           if previous="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA" 2>/dev/null)"; then
             range="${previous}..${GITHUB_SHA}"
           else
