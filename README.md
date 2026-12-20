@@ -71,12 +71,24 @@ Jobs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `check`, `contra
 
 ## Vorlage aktuell halten
 
-Ein Produkt, das mit „Use this template“ entstanden ist oder geklont wurde, behält die Vorlage als zusätzliches Remote:
+Ein Produkt behält die Vorlage als zusätzliches Remote `vorlage` und übernimmt ihre Änderungen per Merge. Ein einfaches `git pull vorlage main` scheitert mit den Standard-Einstellungen von git, sobald beide Seiten eigene Commits haben.
 
-```bash
-git remote add vorlage <URL der Vorlage>
-git pull vorlage main
-```
+1. Remote einrichten (einmalig): `git remote add vorlage <URL der Vorlage>`. Bei einem Klon der Vorlage stattdessen `git remote rename origin vorlage`.
+2. Nur bei „Use this template“, einmalig direkt nach dem Anlegen: GitHub legt das neue Repo ohne gemeinsame Historie mit der Vorlage an. Dieser Merge übernimmt nur die Historie, keine Dateien:
+
+   ```bash
+   git fetch vorlage
+   git merge --allow-unrelated-histories -s ours vorlage/main -m "Vorlage als Basis übernehmen"
+   ```
+
+   Danach gilt der aktuelle Stand der Vorlage als übernommen. Hat sich die Vorlage seit dem Anlegen schon geändert, statt `vorlage/main` den Commit der Vorlage nennen, aus dem das Repo entstand.
+
+3. Aktualisieren, jedes Mal:
+
+   ```bash
+   git fetch vorlage
+   git merge vorlage/main
+   ```
 
 Konflikte lösen, dann `npm run check`.
 
