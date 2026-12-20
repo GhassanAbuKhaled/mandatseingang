@@ -52,6 +52,29 @@ describe('RLS auf notizen', () => {
     expect(data!.every((n) => n.besitzer_id === mara.id)).toBe(true);
   });
 
+  it('Spaltenrechte: id und erstellt_am lassen sich nicht vorgeben, ein normales Anlegen geht', async () => {
+    const vorgegeben = await alsMara
+      .from('notizen')
+      .insert({
+        besitzer_id: mara.id,
+        titel: 'RLS: gewählte Zeit',
+        erstellt_am: '2000-01-01T00:00:00Z',
+      })
+      .select('id');
+    expect(vorgegeben.data).toBeNull();
+    expect(vorgegeben.error?.code).toBe('42501');
+
+    const gewaehlteId = await alsMara
+      .from('notizen')
+      .insert({ id: crypto.randomUUID(), besitzer_id: mara.id, titel: 'RLS: gewählte id' })
+      .select('id');
+    expect(gewaehlteId.data).toBeNull();
+    expect(gewaehlteId.error?.code).toBe('42501');
+
+    const normal = await anlegen(alsMara, mara.id, 'RLS: normal');
+    expect(await existiert(normal)).toBe(true);
+  });
+
   it('Mara kann keine Zeile mit Svens besitzer_id anlegen', async () => {
     const { data, error } = await alsMara
       .from('notizen')

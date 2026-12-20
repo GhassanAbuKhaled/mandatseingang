@@ -15,6 +15,14 @@ if (!url || !secretKey) {
   process.exit(1);
 }
 
+// Das Demo-Passwort steht im Repository: Gegen ein anderes als das lokale Supabase nie ausführen.
+if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) {
+  console.error(
+    `Abgebrochen: SUPABASE_URL zeigt auf ${new URL(url).hostname}. Die Demo-Benutzer mit öffentlichem Passwort dürfen nur im lokalen Supabase (127.0.0.1 oder localhost) angelegt werden.`,
+  );
+  process.exit(1);
+}
+
 // Der geheime Schlüssel bleibt in diesem Skript: Er umgeht RLS und gehört nie in API oder Browser.
 const admin = createClient(url, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

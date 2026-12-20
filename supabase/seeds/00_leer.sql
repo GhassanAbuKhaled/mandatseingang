@@ -1,0 +1,2 @@
+-- Absichtlich leer: Die Demo-Benutzer legt scripts/seed-users.mjs über die Auth-API an.
+-- Die Datei sorgt nur dafür, dass `supabase db reset` keine Warnung zu fehlenden Seed-Dateien ausgibt.
