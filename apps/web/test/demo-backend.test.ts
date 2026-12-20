@@ -101,7 +101,7 @@ describe('Demo-Daten (über die echte API angelegt)', () => {
     expect(zeilen[0]).not.toHaveProperty('rechtsgebiet');
   });
 
-  it('Triage im Browser: BM25 über wissen/ (ohne QUELLEN.md) zum Stichtag 20.12.2026', async () => {
+  it('Triage im Browser: BM25 über wissen/ (ohne QUELLEN.md) zum Stichtag 20.12.2026 trifft die Aufnahme', async () => {
     // Gleiche Passagen in gleicher Reihenfolge wie auf dem Server: gleiche Treffer, gleiche Prompts.
     const server = await loadPassages(resolve(import.meta.dirname, '../../../wissen'));
     expect(DEMO_PASSAGEN).toEqual(server);
@@ -115,7 +115,8 @@ describe('Demo-Daten (über die echte API angelegt)', () => {
       gueltig: true,
       rechtsgebiet: 'datenschutzrecht',
       dringlichkeit: 'hoch',
-      herkunft: 'regelbasiert',
+      // Gleicher Prompt wie bei der Aufnahme: Die Demo spielt die aufgezeichnete Antwort ab.
+      herkunft: 'aufgezeichnet',
     });
     expect(data?.triage?.treffer.map((t) => t.passageId)).toContain('lf-datenpanne-72h');
   });
