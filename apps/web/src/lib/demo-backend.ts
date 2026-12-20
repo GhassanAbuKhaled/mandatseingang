@@ -114,7 +114,8 @@ export function createDemoBackend(
   });
 
   async function seed() {
-    // Gespeichert wird erst der fertige Stand: Ein abgebrochener Seed hinterlässt keinen halben.
+    // Gespeichert wird erst der fertige Stand: Ein abgebrochener Seed hinterlässt keinen halben,
+    // weder im Speicher noch im localStorage (der nächste Start versucht es neu).
     seedLaeuft = true;
     try {
       memory.reset();
@@ -125,11 +126,13 @@ export function createDemoBackend(
           festeZeit = zeit;
         },
       });
+      seedLaeuft = false;
+      memory.persist();
     } catch (error) {
+      memory.reset();
       console.error('Demo-Daten konnten nicht angelegt werden:', error);
     } finally {
       seedLaeuft = false;
-      memory.persist();
     }
   }
 

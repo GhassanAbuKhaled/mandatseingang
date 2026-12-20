@@ -7,7 +7,7 @@ Mandatseingang: Prototyp der Musterkanzlei, aus der Vorlage prototyp-starter erz
 - `packages/contract` – `openapi.yaml` (einzige Quelle), erzeugte Typen, Validator
 - `packages/auth` – Rollen und `can()` (Rechte-Matrix des Mandatseingangs, `policy.ts`)
 - `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
-- `apps/api` – Hono-API (bisher `health`, `getMe`), Speicher: `store/memory.ts` (Demo) und `store/supabase.ts`
+- `apps/api` – Hono-API (Anfragen, Triage, Entscheidungen, Personen, Trainingsexport), Fachlogik in `src/domain/`, Speicher: `store/memory.ts` (Demo, spiegelt die RLS) und `store/supabase.ts` (folgt mit Task 18)
 - `apps/web` – React-App (Platzhalter-Startseite, Anmeldeseite, Demo-Modus)
 - `supabase/migrations` – Schema, Rollen, RLS
 - `scripts/` – Setup, Demo-Benutzer, Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben

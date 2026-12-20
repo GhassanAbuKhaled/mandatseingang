@@ -33,7 +33,11 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
       listAll: folgt('entscheidungen.listAll'),
     },
     verlauf: { list: folgt('verlauf.list') },
-    personen: { list: folgt('personen.list'), get: folgt('personen.get') },
+    personen: {
+      list: folgt('personen.list'),
+      // Ohne Profiltabelle kein Unternehmen: /api/me antwortet wie vor Task 17 (Login bleibt nutzbar).
+      get: async () => null,
+    },
   };
   return () => store;
 }

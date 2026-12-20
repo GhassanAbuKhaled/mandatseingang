@@ -370,8 +370,9 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
         },
         async listAll() {
           if (!kanzlei) return [];
+          // ISO-Zeitstempel gleicher Form: Zeichenvergleich = zeitliche Reihenfolge (ohne Locale).
           return clone(state.entscheidungen).sort((x, y) =>
-            x.erstelltAm.localeCompare(y.erstelltAm),
+            x.erstelltAm < y.erstelltAm ? -1 : x.erstelltAm > y.erstelltAm ? 1 : 0,
           );
         },
       },
