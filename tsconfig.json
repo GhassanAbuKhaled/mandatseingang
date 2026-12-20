@@ -3,6 +3,7 @@
   "references": [
     { "path": "./tsconfig.root.json" },
     { "path": "./packages/ai" },
+    { "path": "./packages/ai/tsconfig.node.json" },
     { "path": "./packages/auth" },
     { "path": "./packages/contract" },
     { "path": "./packages/contract/tsconfig.test.json" },

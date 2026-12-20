@@ -1,4 +1,4 @@
-import type { AiProvider } from '@plattform/ai';
+import type { AiProvider, Retriever } from '@plattform/ai';
 import type { AuthUser } from '@plattform/auth';
 import type { components } from '@plattform/contract';
 
@@ -25,8 +25,8 @@ export interface AppDeps {
   auth: AuthProvider;
   stores: StoreFactory;
   ai?: AiProvider;
-  /** Platzhalter bis Task 9 (echter `Retriever`). */
-  retriever?: unknown;
+  /** Suche über eine Wissensbasis; die Vorlage ruft sie nicht auf, ein Produkt schon. */
+  retriever?: Retriever;
   now?: () => Date;
   corsOrigin?: string;
 }
