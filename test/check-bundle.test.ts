@@ -90,6 +90,14 @@ describe('check-bundle', () => {
     expect(stderr).not.toContain('geheimer-testwert-12345');
   });
 
+  it('scheitert, wenn der Wert aus KI_DIENST_PASSWORT im Bundle steht', () => {
+    const dir = bundle({ 'g.js': 'const p="ki-dienst-testwert-12345";' });
+    const { status, stderr } = pruefe(dir, { KI_DIENST_PASSWORT: 'ki-dienst-testwert-12345' });
+    expect(status).toBe(1);
+    expect(stderr).toContain('KI_DIENST_PASSWORT');
+    expect(stderr).not.toContain('ki-dienst-testwert-12345');
+  });
+
   it('scheitert bei fehlendem oder leerem Verzeichnis', () => {
     expect(pruefe(join(tmpdir(), 'gibt-es-nicht-check-bundle')).status).toBe(1);
     expect(pruefe(bundle({})).status).toBe(1);

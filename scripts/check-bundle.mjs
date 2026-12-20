@@ -48,7 +48,7 @@ export function pruefeBundle(dir, env = process.env) {
   const alle = dateien(dir);
   if (alle.length === 0) throw new Error(`Verzeichnis ist leer: ${dir}`);
   // Den echten Wert nie ausgeben, nur den Namen der Variable.
-  const geheimnisse = ['SUPABASE_SECRET_KEY', 'ANTHROPIC_API_KEY']
+  const geheimnisse = ['SUPABASE_SECRET_KEY', 'ANTHROPIC_API_KEY', 'KI_DIENST_PASSWORT']
     .map((name) => [name, env[name]])
     .filter(([, wert]) => typeof wert === 'string' && wert.length >= 8);
   const funde = [];

@@ -1,7 +1,7 @@
 # CI/CD des Mandatseingangs (Prototyp der Musterkanzlei)
 #
-# Was jeder Job beweist (die ersten fünf sind die „Prüfungen“ auf der Startseite, siehe
-# apps/web/src/lib/ci.ts; ein Test hält beide Listen gleich):
+# Was jeder Job beweist (die ersten fünf sind die „Prüfungen“; apps/web/src/lib/ci.ts führt sie als
+# Liste, und ein Test hält sie mit den Jobs hier gleich):
 #
 #   check        Der Vertrag ist aktuell (generierte Typen == Stand im Repo), Lint, Typen, Unit-Tests,
 #                Suchqualität (BM25 Hit@3 nicht schlechter als die Messung minus 0,1: mindestens 0,6),
