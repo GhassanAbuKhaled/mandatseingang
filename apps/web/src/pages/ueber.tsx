@@ -321,9 +321,10 @@ export function UeberSeite() {
       </section>
 
       <p className="m-0 text-[13px] text-muted">
-        Mit KI-Unterstützung gebaut, jede Änderung selbst geprüft: siehe{' '}
+        Mit KI-Unterstützung gebaut; jede Änderung mit Tests und unabhängigem Review geprüft – die
+        Befunde stehen im{' '}
         <Extern href={LINKS.reviewProtokoll} className="text-[13px]">
-          docs/review-protokoll.md
+          Review-Protokoll
         </Extern>
       </p>
     </div>

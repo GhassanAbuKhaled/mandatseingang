@@ -44,6 +44,19 @@ describe('Über diese Demo (/ueber)', () => {
     expect(hrefs.filter((h) => h === '#' || h === '')).toEqual([]);
   });
 
+  it('Hinweis zum Bau: Tests und unabhängiger Review, verlinkt auf das Review-Protokoll', () => {
+    renderApp('/ueber');
+    const hinweis = screen.getByText(/Mit KI-Unterstützung gebaut/);
+    expect(hinweis).toHaveTextContent(
+      'Mit KI-Unterstützung gebaut; jede Änderung mit Tests und unabhängigem Review geprüft – die Befunde stehen im Review-Protokoll',
+    );
+    expect(hinweis).not.toHaveTextContent(/selbst geprüft/);
+    expect(within(hinweis).getByRole('link', { name: /^Review-Protokoll/ })).toHaveAttribute(
+      'href',
+      LINKS.reviewProtokoll,
+    );
+  });
+
   it('erklärt den Fehlerweg: zweimal durchgefallen → „KI-Vorschlag nicht verwendbar“', () => {
     renderApp('/ueber');
     const abschnitt = screen.getByRole('region', { name: 'Wenn der KI-Vorschlag nicht taugt' });
