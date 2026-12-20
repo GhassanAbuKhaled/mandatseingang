@@ -23,8 +23,8 @@ export interface Session {
 
 export interface DemoSteuerung {
   users: readonly AuthUser[];
-  /** Setzt die Daten der Demo auf den Seed zurück. */
-  reset(): void;
+  /** Legt die Daten der Demo neu an (wie beim ersten Start); fertig, wenn das Promise erfüllt ist. */
+  reset(): Promise<void>;
 }
 
 /** Quelle der Sitzung (Demo oder Supabase), gelesen per `useSyncExternalStore`. */

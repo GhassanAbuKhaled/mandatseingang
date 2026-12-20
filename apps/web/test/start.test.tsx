@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { createApiClient } from '../src/lib/api.ts';
 import { createDemoSession } from '../src/lib/demo-session.ts';
-import { recordingBackend, renderApp } from './helpers.tsx';
+import { mandant, partner, recordingBackend, renderApp } from './helpers.tsx';
 
 describe('Platzhalter-Startseite (Demo-Modus)', () => {
   it('öffnet als Paula Partnerin mit Titel, Produktkopf und Demo-Hinweis', async () => {
@@ -40,5 +42,20 @@ describe('Platzhalter-Startseite (Demo-Modus)', () => {
     renderApp('/');
     expect(screen.queryByRole('link', { name: /Dokumentation/ })).not.toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toHaveTextContent('Version lokal');
+  });
+
+  it('„Demo zurücksetzen“ legt die Beispiele neu an und meldet es danach', async () => {
+    const { backend } = recordingBackend();
+    const als = (user: { id: string }) =>
+      createApiClient({ fetch: backend.fetch, getToken: () => `demo:${user.id}` });
+    await als(mandant).POST('/anfragen', {
+      body: { betreff: 'Neue Frage', text: 'Eine neue Frage zu unserem Liefervertrag.' },
+    });
+    expect((await als(partner).GET('/anfragen')).data?.eintraege).toHaveLength(8);
+
+    renderApp('/', createDemoSession(backend));
+    await userEvent.click(screen.getByRole('button', { name: 'Demo zurücksetzen' }));
+    expect(await screen.findByText('Demo zurückgesetzt.')).toBeInTheDocument();
+    expect((await als(partner).GET('/anfragen')).data?.eintraege).toHaveLength(7);
   });
 });

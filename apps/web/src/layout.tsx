@@ -63,9 +63,9 @@ export function Layout() {
     />
   ) : null;
 
-  function demoZuruecksetzen() {
-    demo?.reset();
-    void queryClient.invalidateQueries();
+  async function demoZuruecksetzen() {
+    await demo?.reset();
+    await queryClient.invalidateQueries();
     setMeldung('Demo zurückgesetzt.');
   }
 
@@ -95,7 +95,7 @@ export function Layout() {
               <strong>Demo-Modus</strong> – alle Daten bleiben in Ihrem Browser.
             </>
           }
-          aktion={{ label: 'Demo zurücksetzen', onClick: demoZuruecksetzen }}
+          aktion={{ label: 'Demo zurücksetzen', onClick: () => void demoZuruecksetzen() }}
           meldung={meldung}
         />
       )}
