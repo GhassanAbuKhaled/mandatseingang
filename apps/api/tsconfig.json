@@ -8,5 +8,6 @@
     "types": [],
     "tsBuildInfoFile": "../../node_modules/.cache/tsconfig.api.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/server.ts"]
 }

@@ -1,0 +1,36 @@
+// Lokaler Server: der einzige Einstieg mit Node-APIs. Start über `npm run dev`
+// (tsx watch --env-file=.env.local).
+import { serve } from '@hono/node-server';
+import { createApp } from './app.ts';
+import { createSupabaseAuth } from './auth/supabase.ts';
+import { loadConfig } from './config.ts';
+import { createSupabaseStores } from './store/supabase.ts';
+import { checkSupabase } from './supabase-check.ts';
+
+function start() {
+  let config;
+  try {
+    config = loadConfig(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+
+  return checkSupabase(config.supabaseUrl).then((supabase) => {
+    if (!supabase.ok) {
+      console.error(supabase.message);
+      process.exit(1);
+    }
+    const options = { url: config.supabaseUrl, publishableKey: config.supabasePublishableKey };
+    const app = createApp({
+      auth: createSupabaseAuth(options),
+      stores: createSupabaseStores(options),
+      corsOrigin: config.corsOrigin,
+    });
+    serve({ fetch: app.fetch, port: config.port }, ({ port }) => {
+      console.log(`API läuft auf http://localhost:${port}`);
+    });
+  });
+}
+
+await start();

@@ -16,17 +16,21 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "setup": "node scripts/setup.mjs",
+    "dev": "concurrently -k -n api -c blue \"tsx watch --env-file=.env.local apps/api/src/server.ts\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@supabase/supabase-js": "^2.120.1",
     "@types/node": "^24",
+    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "~6.0",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

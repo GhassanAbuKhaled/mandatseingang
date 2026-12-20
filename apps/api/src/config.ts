@@ -1,0 +1,80 @@
+import { z } from 'zod';
+
+export interface Config {
+  port: number;
+  supabaseUrl: string;
+  supabasePublishableKey: string;
+  corsOrigin: string;
+  aiProvider: 'mock' | 'recorded' | 'claude' | 'openai-compatible';
+  anthropicApiKey?: string;
+  openaiCompatUrl?: string;
+  openaiCompatKey?: string;
+  openaiCompatModel?: string;
+}
+
+// Leere Werte (`NAME=` in .env) zählen als nicht gesetzt.
+const text = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  z.string(),
+);
+const optionalText = text.optional();
+
+const schema = z
+  .object({
+    PORT: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.coerce.number().int().min(1).max(65535).default(3000),
+    ),
+    SUPABASE_URL: text.pipe(z.url()),
+    SUPABASE_PUBLISHABLE_KEY: text,
+    CORS_ORIGIN: text.default('http://localhost:5173'),
+    AI_PROVIDER: text
+      .pipe(z.enum(['mock', 'recorded', 'claude', 'openai-compatible']))
+      .default('mock'),
+    ANTHROPIC_API_KEY: optionalText,
+    OPENAI_COMPAT_URL: optionalText,
+    OPENAI_COMPAT_KEY: optionalText,
+    OPENAI_COMPAT_MODEL: optionalText,
+  })
+  .superRefine((env, ctx) => {
+    const need = (name: string, value: string | undefined) => {
+      if (!value) ctx.addIssue({ code: 'custom', path: [name], message: 'fehlt' });
+    };
+    if (env.AI_PROVIDER === 'claude') need('ANTHROPIC_API_KEY', env.ANTHROPIC_API_KEY);
+    if (env.AI_PROVIDER === 'openai-compatible') {
+      need('OPENAI_COMPAT_URL', env.OPENAI_COMPAT_URL);
+      need('OPENAI_COMPAT_MODEL', env.OPENAI_COMPAT_MODEL);
+    }
+  });
+
+/** Liest und prüft die Umgebungsvariablen. Wirft einen deutschen Fehler, der alle Probleme nennt. */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const fehlend: string[] = [];
+    const ungueltig: string[] = [];
+    for (const issue of result.error.issues) {
+      const name = String(issue.path[0]);
+      const unset =
+        issue.code === 'custom' || (issue.code === 'invalid_type' && issue.input === undefined);
+      const list = unset ? fehlend : ungueltig;
+      if (!list.includes(name)) list.push(name);
+    }
+    const teile: string[] = [];
+    if (fehlend.length > 0) teile.push(`Fehlende Umgebungsvariablen: ${fehlend.join(', ')}.`);
+    if (ungueltig.length > 0) teile.push(`Ungültige Werte: ${ungueltig.join(', ')}.`);
+    throw new Error(`${teile.join(' ')} Vorlage: .env.example, oder \`npm run setup\` ausführen.`);
+  }
+  const e = result.data;
+  return {
+    port: e.PORT,
+    supabaseUrl: e.SUPABASE_URL,
+    supabasePublishableKey: e.SUPABASE_PUBLISHABLE_KEY,
+    corsOrigin: e.CORS_ORIGIN,
+    aiProvider: e.AI_PROVIDER,
+    ...(e.ANTHROPIC_API_KEY && { anthropicApiKey: e.ANTHROPIC_API_KEY }),
+    ...(e.OPENAI_COMPAT_URL && { openaiCompatUrl: e.OPENAI_COMPAT_URL }),
+    ...(e.OPENAI_COMPAT_KEY && { openaiCompatKey: e.OPENAI_COMPAT_KEY }),
+    ...(e.OPENAI_COMPAT_MODEL && { openaiCompatModel: e.OPENAI_COMPAT_MODEL }),
+  };
+}
