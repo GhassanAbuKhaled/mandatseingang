@@ -35,7 +35,7 @@ const LINK = 'mt-0.5 self-start text-[13px] font-semibold';
 /**
  * „In 2 Minuten durch die Demo“: vier Schritte (nur im Demo-Modus, dort gibt es den
  * Rollenwechsel). Schritt 3 öffnet die erste Beispielanfrage; der Pull Request erscheint erst mit
- * Link, wenn er veröffentlicht ist.
+ * Link, wenn er veröffentlicht ist, bis dahin steht dort ein Hinweis.
  */
 export function DemoTour({ eintraege }: { eintraege: readonly AnfrageKurz[] | undefined }) {
   const titelId = useId();
@@ -99,12 +99,16 @@ export function DemoTour({ eintraege }: { eintraege: readonly AnfrageKurz[] | un
         <Schritt
           nummer={4}
           titel="Vertragsprüfung ansehen"
-          text="Ein offener Pull Request benennt ein Feld um. Die CI wird rot."
+          text="Ein Pull Request benennt ein Feld um, und die CI wird rot."
         >
-          {LINKS.vertragsPr && (
+          {LINKS.vertragsPr ? (
             <a href={LINKS.vertragsPr} target="_blank" rel="noreferrer" className={LINK}>
               Pull Request auf GitHub ↗<span className="sr-only"> (öffnet in neuem Tab)</span>
             </a>
+          ) : (
+            <span className="mt-0.5 text-[13px] text-muted">
+              Der Link folgt, sobald er veröffentlicht ist.
+            </span>
           )}
         </Schritt>
       </ol>

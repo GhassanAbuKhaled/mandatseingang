@@ -14,6 +14,10 @@ describe('Über diese Demo (/ueber)', () => {
     renderApp('/ueber');
     expect(screen.getByRole('heading', { level: 1, name: 'Über diese Demo' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /Was läuft wo/ })).toBeInTheDocument();
+    // Das Repository ist ein Klon der Vorlage, nicht über „Use this template“ entstanden.
+    const vorlage = screen.getByRole('region', { name: 'Vorlage und Prototyp' });
+    expect(within(vorlage).getByText('Aus der Vorlage geklont')).toBeInTheDocument();
+    expect(vorlage).not.toHaveTextContent(/Use this template/);
     const bm25 = messung.ergebnisse.find((e) => e.methode === 'bm25')!;
     expect(
       screen.getByText(new RegExp(`Hit@3 ${zahl(bm25.hitAt3)} und MRR ${zahl(bm25.mrr)}`)),

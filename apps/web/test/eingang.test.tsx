@@ -302,7 +302,10 @@ describe('Eingang (Bildschirm 1)', () => {
     // Solange der Demo-Pull-Request nicht veröffentlicht ist: kein Link, nur der Text.
     expect(within(tour).queryByRole('link', { name: /Pull Request/ })).not.toBeInTheDocument();
     expect(
-      within(tour).getByText('Ein offener Pull Request benennt ein Feld um. Die CI wird rot.'),
+      within(tour).getByText('Ein Pull Request benennt ein Feld um, und die CI wird rot.'),
+    ).toBeInTheDocument();
+    expect(
+      within(tour).getByText('Der Link folgt, sobald er veröffentlicht ist.'),
     ).toBeInTheDocument();
   });
 

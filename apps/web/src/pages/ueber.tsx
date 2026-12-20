@@ -180,7 +180,10 @@ export function UeberSeite() {
             />
           </svg>
           <span className="text-center text-[13px] font-semibold text-brand">
-            „Use this template“
+            Aus der Vorlage geklont
+          </span>
+          <span className="text-center text-xs leading-snug text-muted">
+            Updates per <Code>git merge</Code> aus <Code>vorlage/main</Code>
           </span>
         </div>
 

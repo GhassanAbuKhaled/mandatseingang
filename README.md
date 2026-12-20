@@ -13,30 +13,30 @@ Ein Prototyp für den Posteingang einer Kanzlei: Mandantinnen und Mandanten schi
 ## In 2 Minuten durch die Demo
 
 1. **Rolle wechseln:** oben rechts. Jede Rolle sieht nur, was sie sehen darf.
-2. **Anfrage stellen:** als Mandantin ein Anliegen im Freitext senden. Die Triage läuft sofort.
+2. **Anfrage stellen:** in der Rolle „Mandantin“ ein Anliegen im Freitext senden. Die Triage läuft sofort.
 3. **KI-Vorschlag prüfen:** Zitate und Quellen ansehen, dann annehmen, korrigieren oder ablehnen.
-4. **Vertragsprüfung ansehen:** Ein offener Pull Request benennt ein Feld um, die CI wird rot. Der Link folgt, sobald der Pull Request veröffentlicht ist.
+4. **Vertragsprüfung ansehen:** Ein Pull Request benennt ein Feld um, und die CI wird rot. Der Link folgt, sobald er veröffentlicht ist.
 
 ## Was die Demo zeigt
 
 Der Weg einer Anfrage:
 
-1. **Eingang.** Die Mandantin schreibt Betreff und Anliegen. Danach sieht sie nur den Status ihrer eigenen Anfragen, nie die Einschätzung der KI.
+1. **Eingang.** Die Mandantin oder der Mandant schreibt Betreff und Anliegen und sieht danach nur den Status der eigenen Anfragen, nie die Einschätzung der KI.
 2. **Suche.** Betreff und Text gehen an eine Stichwortsuche (BM25) über 37 Passagen: 18 Gesetzesauszüge im Wortlaut, 11 Leitfäden und 8 Musterfälle der fiktiven Kanzlei. Die fünf besten Treffer gehen mit in den Prompt. Wie gut die Suche findet, ist [gemessen](docs/messung-suche.md): Hit@3 0,70 auf 20 Testanfragen.
 3. **Geprüfter KI-Vorschlag.** Die KI schlägt Rechtsgebiet und Dringlichkeit vor, fasst das Anliegen zusammen, nennt Fristen mit Zitat und Quelle und stellt offene Fragen an die Mandantschaft. In der Detailansicht sind die Zitate im Anfragetext markiert, und jede Quelle zeigt, warum sie gefunden wurde.
-4. **Entscheidung durch einen Menschen.** Sachbearbeitung oder Partnerin nehmen den Vorschlag an, korrigieren ihn oder lehnen die Anfrage mit Begründung ab; an eine Person der Kanzlei weiterleiten darf nur die Partnerin. Je Anfrage gibt es eine Entscheidung. Gespeichert werden Person, Zeit und der KI-Vorschlag, den die Person vor sich hatte.
-5. **Trainingsdaten.** Die Partnerin exportiert die Entscheidungen, zu denen ein gültiger KI-Vorschlag vorlag, als JSON Lines: Anfrage, endgültige Einordnung der Kanzlei und zum Vergleich der KI-Vorschlag. Damit ließe sich später ein kleines eigenes Modell trainieren ([ADR 0003](docs/adr/0003-prompting-rag-oder-lora.md)).
+4. **Entscheidung durch einen Menschen.** Die Kanzlei nimmt den Vorschlag an, korrigiert ihn oder lehnt die Anfrage mit Begründung ab; an eine Person der Kanzlei weiterleiten dürfen nur Partnerinnen und Partner. Je Anfrage gibt es eine Entscheidung. Gespeichert werden Person, Zeit und der KI-Vorschlag, den die Person vor sich hatte.
+5. **Trainingsdaten.** Partnerinnen und Partner exportieren die angenommenen, korrigierten und weitergeleiteten Anfragen, zu denen ein gültiger KI-Vorschlag vorlag, als JSON Lines; abgelehnte fehlen, weil sie nichts über die Einordnung sagen. Jede Zeile enthält die Anfrage, die endgültige Einordnung der Kanzlei und zum Vergleich den KI-Vorschlag. Damit ließe sich später ein kleines eigenes Modell trainieren ([ADR 0003](docs/adr/0003-prompting-rag-oder-lora.md)).
 
 ## So prüft die KI-Antwort
 
 Jede Antwort läuft über `generateChecked` und muss vier Prüfungen bestehen:
 
 - **Format:** Die Antwort passt zum Schema, mit einem von sechs Rechtsgebieten, einer von drei Dringlichkeiten und höchstens fünf Fristen, Fragen und Quellen.
-- **Zitate:** Jedes Zitat steht wörtlich im Anfragetext, hat mindestens 8 Zeichen und beginnt und endet an Wortgrenzen. Ein Wortrest wie „ab“ aus „haben“ zählt nicht. Anführungszeichen, Gedankenstriche und Leerraum werden vor dem Vergleich vereinheitlicht.
+- **Zitate:** Jedes Zitat steht wörtlich im Anfragetext, hat mindestens 8 Zeichen und beginnt und endet an Wortgrenzen. Ein Ausschnitt wie „ündigung zum 31.01.2027“, der mitten im Wort „Kündigung“ beginnt, zählt nicht. Anführungszeichen, Gedankenstriche und Leerraum werden vor dem Vergleich vereinheitlicht.
 - **Quellen:** Erlaubt sind nur Passagen, die die Suche für genau diese Anfrage gefunden hat.
 - **Daten:** Jedes Datum ist ein echter Kalendertag.
 
-Fällt eine Prüfung durch, bekommt die KI die Fehlerliste und einen zweiten Versuch. Scheitert auch der, zeigt die Anfrage „KI-Vorschlag nicht verwendbar“ mit den Fehlern, und eine Person ordnet sie selbst ein oder fordert einen neuen Vorschlag an. Im Prompt ist der Anfragetext Inhalt, keine Anweisung; spitze Klammern werden ersetzt, damit der Text keine Abschnitte des Prompts vortäuschen kann.
+Die Ansicht zeigt Format, Zitate und Quellen; ein falsches Datum macht den Vorschlag ungültig. Fällt eine Prüfung durch, bekommt die KI die Fehlerliste und einen zweiten Versuch. Scheitert auch der, zeigt die Anfrage „KI-Vorschlag nicht verwendbar“ mit den Fehlern, und eine Person ordnet sie selbst ein oder fordert einen neuen Vorschlag an. Im Prompt ist der Anfragetext Inhalt, keine Anweisung; spitze Klammern werden ersetzt, damit der Text keine Abschnitte des Prompts vortäuschen kann.
 
 Zum Nachlesen: die Prüfungen in [`pruefung.ts`](apps/api/src/domain/pruefung.ts), der Prompt in [`prompt.ts`](apps/api/src/domain/prompt.ts), die Tests in [`triage.test.ts`](apps/api/test/domain/triage.test.ts) und [`pruefung.test.ts`](apps/api/test/domain/pruefung.test.ts).
 
@@ -52,13 +52,13 @@ Zum Nachlesen: die Prüfungen in [`pruefung.ts`](apps/api/src/domain/pruefung.ts
 | Partner:in              | dazu weiterleiten, Trainingsdaten exportieren, die Personen der Kanzlei sehen                           |
 | `ki_dienst` (technisch) | nur Triagen für offene Anfragen einfügen; liest nichts, und die API lehnt sein Token ab                 |
 
-Eine Mandant:in sieht weder die Einschätzung der KI noch den Verlauf, noch wer in der Kanzlei die Anfrage bearbeitet; diese Daten liegen in Tabellen, die nur die Kanzlei lesen darf. Fälschen kann sie den KI-Vorschlag ebenso wenig: Triagen fügt nur `ki_dienst` ein, und nach einer Entscheidung niemand mehr. Genau diese Lücken hat das Review während des Baus gefunden und geschlossen; sie stehen im [Review-Protokoll](docs/review-protokoll.md). In der Demo bildet der Speicher im Browser dieselben Regeln nach.
+Mandantinnen und Mandanten sehen weder die Einschätzung der KI noch den Verlauf, noch wer in der Kanzlei die Anfrage bearbeitet; diese Daten liegen in Tabellen, die nur die Kanzlei lesen darf. Fälschen können sie den KI-Vorschlag ebenso wenig: Triagen fügt nur `ki_dienst` ein, und nach einer Entscheidung niemand mehr. Zwei solche Lücken hat das Review während des Baus gefunden und geschlossen; sie stehen im [Review-Protokoll](docs/review-protokoll.md). In der Demo bildet der Speicher im Browser dieselben Regeln nach.
 
 ## Datenvertrag
 
 Die Schnittstelle zwischen Web-App und API steht in einer Datei, [`openapi.yaml`](packages/contract/openapi.yaml). Daraus entstehen die TypeScript-Typen. Jede Route steht im Vertrag, und zu jeder Operation prüft ein Test die Antworten gegen den Vertrag. Bei jedem Pull Request vergleicht der CI-Job `contract` den Vertrag mit oasdiff gegen den Ziel-Branch und stoppt, wenn eine bestehende Schnittstelle bricht ([ADR 0002](docs/adr/0002-vertrag-zuerst.md)).
 
-Ein Demo-Pull-Request zeigt das: Er benennt in den Zeilen der Eingangsliste das Pflichtfeld `betreff` in `titel` um und ändert sonst nur die erzeugten Typen. Der Link folgt, sobald der Pull Request veröffentlicht ist. oasdiff meldet:
+Zur Probe benennt ein Pull Request in den Zeilen der Eingangsliste das Pflichtfeld `betreff` in `titel` um, ändert sonst nur die erzeugten Typen, und die CI wird rot. Der Link folgt, sobald er veröffentlicht ist. Lokal meldet `npm run contract:check -- main` für diese Änderung:
 
 ```text
 1 changes: 1 error, 0 warning, 0 info
@@ -66,7 +66,7 @@ error	[response-required-property-removed] at /base/openapi.yaml
 	in API GET /anfragen
 		removed the required property `eintraege/items/betreff` from the response with the `200` status
 
-✗ Vertragsprüfung: Breaking Changes gegenüber origin/main (siehe oben). Bewusst gewollt? Dann neue API-Version statt Änderung.
+✗ Vertragsprüfung: Breaking Changes gegenüber main (siehe oben). Bewusst gewollt? Dann neue API-Version statt Änderung.
 ```
 
 Weil der Code das alte Feld weiter nutzt, werden auch Typprüfung und Tests rot (Jobs `check` und `integration`). Nicht jede Umbenennung wertet oasdiff als Bruch: Fällt ein optionales Antwortfeld weg, etwa `rechtsgebiet` in derselben Liste, meldet es nur einen Hinweis. Solche Änderungen fängt hier die Typprüfung der Web-App ab, weil sie das Feld liest.
@@ -82,7 +82,7 @@ Die Aufnahmen liegen in [`aufnahmen.json`](apps/api/src/domain/aufnahmen.json). 
 | Baustein  | Demo (im Browser)                                                        | Volles Setup (`npm run setup`, dann `npm run dev`)                                                                                                         |
 | --------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Speicher  | im Browser (localStorage), „Demo zurücksetzen“ stellt alles wieder her   | Postgres über Supabase, RLS auf jeder Tabelle                                                                                                              |
-| Anmeldung | Rollenwechsel ohne Passwort                                              | Supabase Auth mit drei Testkonten                                                                                                                          |
+| Anmeldung | Rollenwechsel ohne Passwort                                              | Supabase Auth mit drei Testkonten für die Rollen                                                                                                           |
 | Rechte    | dieselbe Prüfung `can()` wie im Server, der Speicher bildet die RLS nach | `can()` im Server plus RLS in der Datenbank                                                                                                                |
 | KI        | aufgezeichnete Claude-Antworten für die Beispiele, sonst der Testmodus   | wählbar über `AI_PROVIDER`: aufgezeichnet (nach `npm run setup`), Claude oder ein eigenes Modell über eine OpenAI-kompatible Schnittstelle, etwa in der EU |
 | Suche     | Stichwortsuche (BM25) im Browser                                         | Stichwortsuche (BM25) im Server; Vektor- und Hybridsuche mit pgvector folgen                                                                               |
@@ -112,7 +112,7 @@ Voraussetzungen: Node 24.2 oder neuer (`.nvmrc`), Docker (für das lokale Supaba
 
 `npm run setup` schreibt `.env.local` (API und Web, mit `STICHTAG`, `AI_PROVIDER=recorded` und einem zufälligen `KI_DIENST_PASSWORT`) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für die Seed-Skripte und die Integrationstests). Eigene Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert, die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
 
-**Logins (nur lokal):** Passwort `Demo-Passwort-2026` für `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung) und `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`, über den die API jede Triage speichert.
+**Logins (nur lokal):** Passwort `Demo-Passwort-2026` für `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung) und `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absenderinnen und Absender der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`, über den die API jede Triage speichert.
 
 ## Befehle
 

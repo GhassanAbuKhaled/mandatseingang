@@ -43,9 +43,9 @@ Heute läuft Stufe 1 plus 2: ein Prompt (`apps/api/src/domain/prompt.ts`), die S
 
 Falls die Messung später zeigt, dass Prompting und Suche für die Einordnung nicht reichen, oder die Anfragen das Haus nicht verlassen dürfen:
 
-1. **Daten:** Der Trainingsdaten-Export (`GET /api/training/export`, nur Partner:innen) schreibt JSON Lines im Chat-Format: Anfrage als Nutzernachricht, die endgültige Einordnung der Kanzlei als Antwort, der KI-Vorschlag zum Vergleich in `meta`. Aufgenommen werden nur angenommene, korrigierte und weitergeleitete Anfragen, zu denen bei der Entscheidung ein gültiger KI-Vorschlag vorlag.
-2. **Training:** Ein kleines offenes Modell lernt per LoRA nur die Einordnung (Rechtsgebiet und Dringlichkeit). Fristen, Zitate und Quellen bleiben bei Suche und Prüfung.
-3. **Betrieb:** Das Modell läuft in der EU oder im eigenen Haus und wird über den `OpenAICompatibleProvider` angebunden (`AI_PROVIDER=openai-compatible`); der übrige Code bleibt gleich.
+1. **Daten:** Der Trainingsdaten-Export (`GET /api/training/export`, nur Partnerinnen und Partner) schreibt JSON Lines im Chat-Format: Anfrage als Nutzernachricht, die endgültige Einordnung der Kanzlei als Antwort, der KI-Vorschlag zum Vergleich in `meta`. Aufgenommen werden nur angenommene, korrigierte und weitergeleitete Anfragen, zu denen bei der Entscheidung ein gültiger KI-Vorschlag vorlag.
+2. **Training:** Ein kleines offenes Modell lernt per LoRA nur die Einordnung (Rechtsgebiet und Dringlichkeit). Fristen mit Zitat und Quellen liefert weiter ein großes Modell mit Suche und Prüfung – dürfen die Daten das Haus nicht verlassen, muss auch das ein selbst betriebenes Modell sein.
+3. **Betrieb:** Das Modell läuft in der EU oder im eigenen Haus und wird über den `OpenAICompatibleProvider` angebunden (`AI_PROVIDER=openai-compatible`). Neuer Anbieter-Code ist nicht nötig; die Triage braucht aber einen eigenen Aufruf für die Einordnung (Systemprompt `KLASSIFIKATION_SYSTEM` wie im Export).
 4. **Messung:** Auf Anfragen, die das Modell nie gesehen hat, gegen Claude vergleichen, zum Beispiel auf den 20 Testanfragen mit ihrem Rechtsgebiet (`wissen/eval/anfragen.json`) und auf zurückgehaltenen Entscheidungen. Nur ein besseres oder gleich gutes Ergebnis rechtfertigt den Betriebsaufwand.
 
 Wie so ein Training mit Auswertung aussieht, zeigt [cv-job-matcher](https://github.com/GhassanAbuKhaled/cv-job-matcher).
