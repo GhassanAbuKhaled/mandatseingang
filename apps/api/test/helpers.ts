@@ -45,6 +45,7 @@ export function makeApp(overrides: Partial<AppDeps> = {}) {
   const app = createApp({
     auth: createDemoAuth(DEMO_ANMELDUNGEN),
     stores: memory.forUser,
+    kiDienst: memory.kiDienst,
     ...overrides,
   });
   return { app, memory };

@@ -1,5 +1,5 @@
 // Trainingsdaten aus Entscheidungen (JSON Lines im Chat-Format, z. B. für ein LoRA-Feintuning).
-import type { Aktion, AnfrageRow, EntscheidungRow, TriageRow } from './types.ts';
+import type { Aktion, AnfrageRow, EntscheidungRow } from './types.ts';
 
 /** Systemnachricht der Trainingsbeispiele: die Klassifikationsaufgabe ohne Quellen und Fristen. */
 export const KLASSIFIKATION_SYSTEM =
@@ -11,15 +11,15 @@ const MIT_EINORDNUNG: readonly Aktion[] = ['annehmen', 'korrigieren', 'weiterlei
 
 /**
  * Taugt die Entscheidung als Trainingsbeispiel? Nur `annehmen`, `korrigieren` und `weiterleiten`,
- * nur mit gültigem KI-Vorschlag (Vergleich Vorher/Nachher) und vollständiger Einordnung.
+ * nur wenn zur Zeit der Entscheidung ein gültiger KI-Vorschlag vorlag (`vorher` gefüllt; ohne
+ * gültigen Vorschlag ist `vorher` leer) und mit vollständiger Einordnung. Maßgeblich ist, was die
+ * Person gesehen hat, nicht die heutige Triage.
  */
-export function istTrainingsbeispiel(
-  triage: TriageRow | null,
-  e: EntscheidungRow,
-): triage is TriageRow & { gueltig: true } {
+export function istTrainingsbeispiel(e: EntscheidungRow): boolean {
   return (
     MIT_EINORDNUNG.includes(e.aktion) &&
-    triage?.gueltig === true &&
+    e.vorher.rechtsgebiet !== null &&
+    e.vorher.dringlichkeit !== null &&
     e.rechtsgebiet !== null &&
     e.dringlichkeit !== null
   );
@@ -27,11 +27,12 @@ export function istTrainingsbeispiel(
 
 /**
  * Eine Zeile (ohne Zeilenumbruch): Systemnachricht, Anfrage als Nutzernachricht, die endgültige
- * Einordnung der Kanzlei als Antwort; in `meta` der KI-Vorschlag zum Vergleich. Pseudonymisiert:
- * keine Personen-Kennungen oder Namen der Kanzlei, nur die Kennung der Anfrage.
+ * Einordnung der Kanzlei als Antwort; in `meta` der KI-Vorschlag zur Zeit der Entscheidung zum
+ * Vergleich. Pseudonymisiert: keine Personen-Kennungen oder Namen der Kanzlei, nur die Kennung der
+ * Anfrage.
  */
-export function toTrainingLine(anfrage: AnfrageRow, triage: TriageRow, e: EntscheidungRow): string {
-  if (!istTrainingsbeispiel(triage, e)) {
+export function toTrainingLine(anfrage: AnfrageRow, e: EntscheidungRow): string {
+  if (!istTrainingsbeispiel(e)) {
     throw new Error(`Entscheidung ${e.id} taugt nicht als Trainingsbeispiel.`);
   }
   return JSON.stringify({
@@ -46,10 +47,7 @@ export function toTrainingLine(anfrage: AnfrageRow, triage: TriageRow, e: Entsch
     meta: {
       anfrageId: anfrage.id,
       aktion: e.aktion,
-      kiVorschlag: {
-        rechtsgebiet: triage.antwort.rechtsgebiet,
-        dringlichkeit: triage.antwort.dringlichkeit,
-      },
+      kiVorschlag: { rechtsgebiet: e.vorher.rechtsgebiet, dringlichkeit: e.vorher.dringlichkeit },
       entschiedenAm: e.erstelltAm,
     },
   });

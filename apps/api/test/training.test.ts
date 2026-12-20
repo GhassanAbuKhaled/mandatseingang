@@ -1,6 +1,13 @@
-import { ProviderError, type AiProvider } from '@plattform/ai';
+import { MockProvider, ProviderError, type AiProvider } from '@plattform/ai';
 import { describe, expect, it } from 'vitest';
-import { KLASSIFIKATION_SYSTEM, toTrainingLine } from '../src/domain/training.ts';
+import { mockRegeln } from '../src/domain/mock-regeln.ts';
+import { DEMO_STICHTAG } from '../src/domain/stichtag.ts';
+import {
+  istTrainingsbeispiel,
+  KLASSIFIKATION_SYSTEM,
+  toTrainingLine,
+} from '../src/domain/training.ts';
+import type { EntscheidungRow, TriageRow } from '../src/domain/types.ts';
 import {
   anlegen,
   beispiel,
@@ -129,49 +136,103 @@ describe('exportTraining', () => {
     expect(leer.status).toBe(200);
     expect(await expectContract(leer, 'exportTraining')).toBe('');
   });
+
+  it('Auswahl und KI-Vorschlag wie zur Zeit der Entscheidung, nicht nach der heutigen Triage', async () => {
+    let aus = false;
+    const mock = new MockProvider(mockRegeln(DEMO_STICHTAG));
+    const ai: AiProvider = {
+      name: 'mock',
+      generate: (req) => (aus ? Promise.reject(new ProviderError('aus')) : mock.generate(req)),
+    };
+    const { app, memory } = await makeTriageApp({ ai });
+    const gesehen = await anlegen(app, mara, beispiel('vorabinformation'));
+    aus = true;
+    const ohneVorschlag = await anlegen(app, erika, beispiel('datenpanne'));
+    await post(app, sven, `/anfragen/${gesehen.id}/entscheidungen`, { aktion: 'annehmen' });
+    await post(app, sven, `/anfragen/${ohneVorschlag.id}/entscheidungen`, {
+      aktion: 'korrigieren',
+      rechtsgebiet: 'datenschutzrecht',
+      dringlichkeit: 'hoch',
+    });
+
+    // Später geänderte Triagen (etwa direkt in der Datenbank) ändern den Export nicht.
+    const triagen = memory.state().triagen;
+    const gueltig = triagen.find((t) => t.anfrageId === gesehen.id) as TriageRow & {
+      gueltig: true;
+    };
+    gueltig.antwort = { ...gueltig.antwort, rechtsgebiet: 'energierecht', dringlichkeit: 'hoch' };
+    triagen.push({ ...structuredClone(gueltig), id: 'b-spaeter', anfrageId: ohneVorschlag.id });
+
+    const text = (await expectContract(
+      await get(app, paula, '/training/export'),
+      'exportTraining',
+    )) as string;
+    const zeilen = text
+      .trimEnd()
+      .split('\n')
+      .map((z) => JSON.parse(z) as Zeile);
+    expect(zeilen.map((z) => [z.meta.anfrageId, z.meta.kiVorschlag])).toEqual([
+      [gesehen.id, { rechtsgebiet: 'vergaberecht', dringlichkeit: 'mittel' }],
+    ]);
+  });
 });
 
 describe('toTrainingLine', () => {
-  it('nur für Entscheidungen mit Einordnung und gültigem KI-Vorschlag', () => {
-    const anfrage = {
-      id: 'a',
-      nummer: 'A-2026-0136',
-      mandantId: mara.id,
-      betreff: 'B',
-      text: 'T',
-      unternehmen: null,
-      status: 'abgelehnt' as const,
-      zugewiesenAn: null,
-      geoeffnetVon: null,
-      erstelltAm: '2026-12-20T08:00:00.000Z',
-    };
-    const triage = {
-      id: 't',
-      anfrageId: 'a',
-      erstelltAm: anfrage.erstelltAm,
-      gueltig: false as const,
-      fehler: ['x'],
-      treffer: [],
-      versuche: 2,
-      pruefungen: {
-        formatGueltig: false,
-        zitate: { woertlich: 0, gesamt: 0 },
-        quellen: { ausSuche: 0, gesamt: 0 },
-      },
-    };
-    const e = {
-      id: 'e',
-      anfrageId: 'a',
-      aktion: 'ablehnen' as const,
-      rechtsgebiet: null,
-      dringlichkeit: null,
-      begruendung: 'x',
-      an: null,
-      entschiedenVon: sven.id,
-      vorher: { rechtsgebiet: null, dringlichkeit: null },
-      erstelltAm: anfrage.erstelltAm,
-    };
-    expect(() => toTrainingLine(anfrage, triage, e)).toThrow(/taugt nicht als Trainingsbeispiel/);
+  const anfrage = {
+    id: 'a',
+    nummer: 'A-2026-0136',
+    mandantId: mara.id,
+    betreff: 'B',
+    text: 'T',
+    unternehmen: null,
+    status: 'angenommen' as const,
+    zugewiesenAn: null,
+    geoeffnetVon: null,
+    erstelltAm: '2026-12-20T08:00:00.000Z',
+  };
+  const entscheidung = (
+    aktion: EntscheidungRow['aktion'],
+    vorher: EntscheidungRow['vorher'],
+    werte: Pick<EntscheidungRow, 'rechtsgebiet' | 'dringlichkeit'> = vorher,
+  ): EntscheidungRow => ({
+    id: 'e',
+    anfrageId: 'a',
+    aktion,
+    ...werte,
+    begruendung: null,
+    an: null,
+    entschiedenVon: sven.id,
+    vorher,
+    erstelltAm: '2026-12-20T09:00:00.000Z',
+  });
+  const ohneVorschlag = { rechtsgebiet: null, dringlichkeit: null };
+  const vorschlag = { rechtsgebiet: 'vergaberecht', dringlichkeit: 'mittel' } as const;
+
+  it('ablehnen und Entscheidungen ohne damals gültigen KI-Vorschlag taugen nicht', () => {
+    for (const e of [
+      entscheidung('ablehnen', vorschlag, ohneVorschlag),
+      entscheidung('korrigieren', ohneVorschlag, {
+        rechtsgebiet: 'arbeitsrecht',
+        dringlichkeit: 'hoch',
+      }),
+    ]) {
+      expect(istTrainingsbeispiel(e)).toBe(false);
+      expect(() => toTrainingLine(anfrage, e)).toThrow(/taugt nicht als Trainingsbeispiel/);
+    }
+  });
+
+  it('KI-Vorschlag in meta ist der Vorschlag zur Zeit der Entscheidung (vorher)', () => {
+    const e = entscheidung('korrigieren', vorschlag, {
+      rechtsgebiet: 'vergaberecht',
+      dringlichkeit: 'hoch',
+    });
+    expect(istTrainingsbeispiel(e)).toBe(true);
+    const zeile = JSON.parse(toTrainingLine(anfrage, e)) as Zeile;
+    expect(zeile.meta.kiVorschlag).toEqual(vorschlag);
+    expect(JSON.parse(zeile.messages[2]!.content)).toEqual({
+      rechtsgebiet: 'vergaberecht',
+      dringlichkeit: 'hoch',
+    });
   });
 
   it('Systemnachricht: zwei Sätze auf Deutsch', () => {

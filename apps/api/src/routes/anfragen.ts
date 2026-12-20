@@ -93,7 +93,8 @@ async function detailVon(store: Store, row: AnfrageRow, sicht: Sicht) {
 }
 
 export function anfragenRoutes(deps: AppDeps) {
-  const heute = deps.heute ?? deps.now ?? (() => new Date());
+  const now = deps.now ?? (() => new Date());
+  const heute = deps.heute ?? now;
 
   /** Anfrage aus dem Pfad; `null` bei unbekannter oder nicht sichtbarer Kennung. */
   async function ladeAnfrage(c: Context<AppEnv>): Promise<AnfrageRow | null> {
@@ -105,18 +106,13 @@ export function anfragenRoutes(deps: AppDeps) {
     return row;
   }
 
-  /** Triage laufen lassen und speichern. Ein ungültiger Vorschlag ist ein Ergebnis, kein Fehler. */
-  async function triageSpeichern(
-    store: Store,
-    row: AnfrageRow,
-    ai: AiProvider,
-    retriever: Retriever,
-  ) {
+  /** Triage laufen lassen. Ein ungültiger Vorschlag ist ein Ergebnis, kein Fehler. */
+  async function triageErstellen(row: AnfrageRow, ai: AiProvider, retriever: Retriever) {
     const ergebnis = await runTriage(
       { ai, retriever, heute: heute() },
       { betreff: row.betreff, text: row.text, unternehmen: row.unternehmen },
     );
-    return store.triagen.save(row.id, mitAnbieter(ergebnis, ai));
+    return mitAnbieter(ergebnis, ai);
   }
 
   return new Hono<AppEnv>()
@@ -192,10 +188,12 @@ export function anfragenRoutes(deps: AppDeps) {
           text,
           unternehmen: body.unternehmen?.trim() || null,
         });
-        if (deps.ai && deps.retriever) {
-          // Ein Ausfall der KI verliert nie die Anfrage: Sie bleibt `neu`, ein Mensch entscheidet.
+        if (deps.ai && deps.retriever && deps.kiDienst) {
+          // Gespeichert wird über den KI-Dienst, nicht über den Speicher der Mandant:in: Sie darf
+          // keine Triage schreiben. Ein Ausfall der KI verliert nie die Anfrage: Sie bleibt `neu`.
           try {
-            await triageSpeichern(store, row, deps.ai, deps.retriever);
+            const ergebnis = await triageErstellen(row, deps.ai, deps.retriever);
+            await deps.kiDienst({ now }).speichereTriage(row.id, ergebnis);
           } catch (error) {
             console.error(
               'Triage beim Anlegen fehlgeschlagen, die Anfrage ist gespeichert:',
@@ -230,8 +228,14 @@ export function anfragenRoutes(deps: AppDeps) {
           'Für die Triage fehlen KI-Anbieter oder Wissensbasis.',
         );
       }
-      const triage = await triageSpeichern(c.var.store, row, deps.ai, deps.retriever);
-      return c.json(toTriage(triage));
+      const ergebnis = await triageErstellen(row, deps.ai, deps.retriever);
+      try {
+        // Der Speicher prüft erneut: Wurde entschieden, während die KI rechnete, gilt die Entscheidung.
+        return c.json(toTriage(await c.var.store.triagen.save(row.id, ergebnis)));
+      } catch (error) {
+        if (error instanceof KonfliktError) return problem(c, 409, 'Konflikt', error.message);
+        throw error;
+      }
     })
     .post(
       '/anfragen/:id/entscheidungen',

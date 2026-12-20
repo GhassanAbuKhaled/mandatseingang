@@ -5,6 +5,8 @@ export {
   type AppDeps,
   type AuthProvider,
   type Store,
+  type KiDienst,
+  type KiDienstFactory,
   type StoreContext,
   type StoreFactory,
 } from './deps.ts';

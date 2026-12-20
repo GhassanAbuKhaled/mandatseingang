@@ -48,7 +48,11 @@ export interface Store {
   triagen: {
     /** Neueste Triage der Anfrage. */
     current(anfrageId: string): Promise<TriageRow | null>;
-    /** Speichert die Triage und einen Verlaufseintrag; der Status bleibt. */
+    /**
+     * Neue Triage durch die Kanzlei (`triage:neu_starten`), mit Verlaufseintrag; der Status
+     * bleibt. Mandant:innen schreiben nie Triagen, auch nicht für die eigene Anfrage (die beim
+     * Anlegen schreibt der `KiDienst`). Wirft `KonfliktError`, wenn die Anfrage entschieden ist.
+     */
     save(anfrageId: string, e: TriageErgebnis): Promise<TriageRow>;
   };
   entscheidungen: {
@@ -90,12 +94,26 @@ export interface StoreContext {
 
 export type StoreFactory = (user: AuthUser, token: string, ctx: StoreContext) => Store;
 
+/**
+ * Eigener Schreibweg der KI mit den geringsten Rechten: speichert die Triage beim Anlegen, nie über
+ * den Speicher der aufrufenden Mandant:in. In Supabase (Task 18) ein technischer Benutzer mit der
+ * Rolle `ki_dienst`, der nur Triagen einfügen darf; im Memory-Store ein Schreiber auf demselben
+ * Zustand. Wirft `KonfliktError`, wenn die Anfrage schon entschieden ist.
+ */
+export interface KiDienst {
+  speichereTriage(anfrageId: string, e: TriageErgebnis): Promise<TriageRow>;
+}
+
+export type KiDienstFactory = (ctx: StoreContext) => KiDienst;
+
 export interface AppDeps {
   auth: AuthProvider;
   stores: StoreFactory;
   ai?: AiProvider;
   /** Suche über die Wissensbasis für die Triage. Ohne `ai` und `retriever` keine Triage. */
   retriever?: Retriever;
+  /** Schreibweg der Triage beim Anlegen. Ohne ihn keine Triage beim Anlegen (die Kanzlei startet sie). */
+  kiDienst?: KiDienstFactory;
   /** Uhr für Zeitstempel (Eingang, Verlauf, Entscheidungen, Export). Standard: echte Zeit. */
   now?: () => Date;
   /** „Heute“ für die Triage (Fristen, Prompt). Demo und Seed: der Stichtag. Standard: `now`. */

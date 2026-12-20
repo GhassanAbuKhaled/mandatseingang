@@ -106,6 +106,8 @@ export function createDemoBackend(
     // Der Login kennt auch die Absender:innen der Beispiele (für den Seed).
     auth: createDemoAuth(DEMO_ANMELDUNGEN),
     stores: memory.forUser,
+    // Triage beim Anlegen: eigener Schreibweg der KI, nicht der Speicher der Mandant:in.
+    kiDienst: memory.kiDienst,
     // Wie `createAiProvider` für `recorded`: Aufzeichnungen, sonst Testmodus zum Stichtag.
     ai: new RecordedProvider(AUFNAHMEN, new MockProvider(mockRegeln(DEMO_STICHTAG))),
     retriever: new Bm25Retriever([...DEMO_PASSAGEN]),

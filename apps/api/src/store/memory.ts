@@ -1,9 +1,16 @@
 import { can } from '@plattform/auth';
 import { z } from 'zod';
-import { KonfliktError, type Store, type StoreFactory } from '../deps.ts';
+import {
+  KonfliktError,
+  type KiDienstFactory,
+  type Store,
+  type StoreContext,
+  type StoreFactory,
+} from '../deps.ts';
 import { DEMO_PERSONEN } from '../domain/personen.ts';
 import { istOffen, STATUS_NACH_AKTION, wirksameEinordnung } from '../domain/regeln.ts';
 import { kalendertag } from '../domain/stichtag.ts';
+import type { TriageErgebnis } from '../domain/triage.ts';
 import { triageAntwortSchema } from '../domain/triage-schema.ts';
 import {
   AKTIONEN,
@@ -218,6 +225,44 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
     state.triagen.findLast((t) => t.anfrageId === anfrageId) ?? null;
   const entscheidungZu = (anfrageId: string) =>
     state.entscheidungen.find((e) => e.anfrageId === anfrageId) ?? null;
+  /** Entschieden (oder nicht mehr offen): Danach gibt es weder Triage noch zweite Entscheidung. */
+  const entschieden = (a: AnfrageRow) => entscheidungZu(a.id) !== null || !istOffen(a.status);
+  const verlaufNeu = (daten: VerlaufDaten, zeit: Date) => {
+    state.verlauf.push({ ...daten, id: neueId('verlauf'), zeit: zeit.toISOString() });
+  };
+
+  /** Triage einfügen (für Kanzlei und KI-Dienst); Prüfen und Schreiben in einem Schritt. */
+  const triageEinfuegen = (a: AnfrageRow, ergebnis: TriageErgebnis, jetzt: Date): TriageRow => {
+    if (entschieden(a)) throw new KonfliktError();
+    const row: TriageRow = {
+      ...clone(ergebnis),
+      id: neueId('triage'),
+      anfrageId: a.id,
+      erstelltAm: jetzt.toISOString(),
+    };
+    state.triagen.push(row);
+    verlaufNeu(
+      {
+        anfrageId: a.id,
+        personId: null,
+        art: 'triage',
+        quellen: row.treffer.length,
+        gueltig: row.gueltig,
+      },
+      jetzt,
+    );
+    save();
+    return clone(row);
+  };
+
+  /** Schreibweg der KI: darf nur Triagen einfügen (wie die Rolle `ki_dienst` in Task 18). */
+  const kiDienst: KiDienstFactory = (ctx: StoreContext) => ({
+    async speichereTriage(anfrageId, ergebnis) {
+      const a = finde(anfrageId);
+      if (!a) throw new Error(`Anfrage ${anfrageId} nicht gefunden.`);
+      return triageEinfuegen(a, ergebnis, ctx.now());
+    },
+  });
 
   // Jede Methode läuft ohne `await` bis zum Ende durch: Prüfen und Schreiben geschehen in einem
   // Schritt, auch wenn zwei Anfragen gleichzeitig kommen (z. B. zwei Entscheidungen).
@@ -227,9 +272,6 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
     const sichtbar = (a: AnfrageRow) =>
       kanzlei || (can(user, 'anfrage:lesen:eigene') && a.mandantId === user.id);
     const verboten = (was: string) => new Error(`Keine Berechtigung im Speicher: ${was}.`);
-    const verlaufNeu = (daten: VerlaufDaten, zeit: Date = ctx.now()) => {
-      state.verlauf.push({ ...daten, id: neueId('verlauf'), zeit: zeit.toISOString() });
-    };
 
     const store: Store = {
       anfragen: {
@@ -293,7 +335,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
             (v) => v.anfrageId === id && v.art === 'geoeffnet' && v.personId === personId,
           );
           if (a.status === 'in_pruefung' && !schonGeoeffnet) {
-            verlaufNeu({ anfrageId: id, personId, art: 'geoeffnet' });
+            verlaufNeu({ anfrageId: id, personId, art: 'geoeffnet' }, ctx.now());
             geaendert = true;
           }
           if (geaendert) save();
@@ -305,31 +347,13 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
           return triageSichtbar ? clone(neuesteTriage(anfrageId)) : null;
         },
         async save(anfrageId, ergebnis) {
+          // Wie RLS in Task 18: nur die Kanzlei. Mandant:innen nie, auch nicht für die eigene
+          // Anfrage; sonst könnten sie (in Supabase direkt über die Datenbank) eine Einschätzung
+          // fälschen. Die Triage beim Anlegen schreibt der KI-Dienst.
+          if (!can(user, 'triage:neu_starten')) throw verboten('Triage speichern');
           const a = finde(anfrageId);
-          // Wie RLS in Task 18: Kanzlei, oder die Mandant:in der Anfrage (Triage beim Anlegen).
-          if (!a || !(can(user, 'triage:neu_starten') || a.mandantId === user.id)) {
-            throw verboten('Triage speichern');
-          }
-          const jetzt = ctx.now();
-          const row: TriageRow = {
-            ...clone(ergebnis),
-            id: neueId('triage'),
-            anfrageId,
-            erstelltAm: jetzt.toISOString(),
-          };
-          state.triagen.push(row);
-          verlaufNeu(
-            {
-              anfrageId,
-              personId: null,
-              art: 'triage',
-              quellen: row.treffer.length,
-              gueltig: row.gueltig,
-            },
-            jetzt,
-          );
-          save();
-          return clone(row);
+          if (!a) throw new Error(`Anfrage ${anfrageId} nicht gefunden.`);
+          return triageEinfuegen(a, ergebnis, ctx.now());
         },
       },
       entscheidungen: {
@@ -346,7 +370,7 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
           if (!darf) throw verboten(`Entscheidung „${input.aktion}“`);
           const a = finde(input.anfrageId);
           if (!a) throw new Error(`Anfrage ${input.anfrageId} nicht gefunden.`);
-          if (entscheidungZu(a.id) || !istOffen(a.status)) throw new KonfliktError();
+          if (entschieden(a)) throw new KonfliktError();
           const row: EntscheidungRow = {
             ...clone(input),
             id: neueId('entscheidung'),
@@ -396,6 +420,8 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
 
   return {
     forUser,
+    /** Schreibweg der KI für die Triage beim Anlegen (`AppDeps.kiDienst`). */
+    kiDienst,
     /** War ein gültiger gespeicherter Zustand da (sonst: Seed)? */
     restored: wiederhergestellt !== null,
     /** Setzt den Zustand auf den Seed zurück und speichert. */

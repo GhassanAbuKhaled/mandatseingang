@@ -119,6 +119,41 @@ describe('Status und Einordnung', () => {
     });
   });
 
+  it('weiterleiten: ohne Angaben der Vorschlag, mit Angaben diese (je Feld)', () => {
+    const vorher = kiEinordnung(gueltig);
+    expect(entschiedeneWerte({ aktion: 'weiterleiten', an: 'sven' }, vorher)).toEqual(vorher);
+    expect(
+      entschiedeneWerte(
+        { aktion: 'weiterleiten', an: 'sven', rechtsgebiet: 'gesellschaftsrecht' },
+        vorher,
+      ),
+    ).toEqual({ rechtsgebiet: 'gesellschaftsrecht', dringlichkeit: 'mittel' });
+    expect(
+      entschiedeneWerte(
+        { aktion: 'weiterleiten', an: 'sven', rechtsgebiet: 'arbeitsrecht', dringlichkeit: 'hoch' },
+        kiEinordnung(ungueltig),
+      ),
+    ).toEqual({ rechtsgebiet: 'arbeitsrecht', dringlichkeit: 'hoch' });
+  });
+
+  it('ablehnen mit ausdrücklichen Werten: genau diese, fehlende bleiben leer (kein Vorschlag)', () => {
+    const vorher = kiEinordnung(gueltig);
+    expect(
+      entschiedeneWerte(
+        {
+          aktion: 'ablehnen',
+          begruendung: 'x',
+          rechtsgebiet: 'sonstiges',
+          dringlichkeit: 'niedrig',
+        },
+        vorher,
+      ),
+    ).toEqual({ rechtsgebiet: 'sonstiges', dringlichkeit: 'niedrig' });
+    expect(
+      entschiedeneWerte({ aktion: 'ablehnen', begruendung: 'x', dringlichkeit: 'hoch' }, vorher),
+    ).toEqual({ rechtsgebiet: null, dringlichkeit: 'hoch' });
+  });
+
   it('wirksame Einordnung: je Feld Entscheidung vor gültigem KI-Vorschlag', () => {
     const entscheidung = {
       rechtsgebiet: null,

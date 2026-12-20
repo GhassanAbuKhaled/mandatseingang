@@ -228,6 +228,29 @@ describe('KI-Ausfall verliert keine Anfrage', () => {
   });
 });
 
+describe('Triage beim Anlegen schreibt nur der KI-Dienst', () => {
+  it('ohne KI-Dienst: 201, keine Triage – Maras eigener Speicher darf keine schreiben', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { app } = await makeTriageApp({ kiDienst: undefined });
+    const angelegt = await anlegen(app, mara, beispiel('vorabinformation'));
+    const d = await detail(app, sven, angelegt.id);
+    expect(d).not.toHaveProperty('triage');
+    expect(d.verlauf?.map((v) => v.art)).toEqual(['eingegangen']);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('mit KI-Dienst: die Triage gehört zur neuen Anfrage, ohne Person im Verlauf', async () => {
+    const { app } = await makeTriageApp();
+    const angelegt = await anlegen(app, mara, beispiel('vorabinformation'));
+    const d = await detail(app, sven, angelegt.id);
+    expect(d.triage).toMatchObject({ gueltig: true, rechtsgebiet: 'vergaberecht' });
+    expect(d.verlauf?.map((v) => [v.art, v.person?.name ?? null])).toEqual([
+      ['eingegangen', mara.name],
+      ['triage', null],
+    ]);
+  });
+});
+
 describe('listAnfragen', () => {
   /** Fünf Anfragen: hoch, mittel (neuer), mittel (älter), niedrig, ohne Einordnung (neueste). */
   async function eingang() {
@@ -511,6 +534,45 @@ describe('startTriage', () => {
     expect(await expectContract(res, 'startTriage')).toMatchObject({
       detail: 'Diese Anfrage ist bereits entschieden.',
     });
+  });
+
+  it('Entscheidung, während die KI noch rechnet: 409, keine Triage nach der Entscheidung', async () => {
+    const mock = new MockProvider(mockRegeln(DEMO_STICHTAG));
+    let sperre: Promise<void> | null = null;
+    let freigeben = () => {};
+    let gestartet = () => {};
+    const laeuft = new Promise<void>((r) => (gestartet = r));
+    const ai: AiProvider = {
+      name: 'mock',
+      generate: async (req) => {
+        if (sperre) {
+          gestartet();
+          await sperre;
+        }
+        return mock.generate(req);
+      },
+    };
+    const { app, memory } = await makeTriageApp({ ai });
+    const a = await anlegen(app, mara, beispiel('vorabinformation'));
+    sperre = new Promise<void>((r) => (freigeben = r));
+    const neustart = post(app, sven, `/anfragen/${a.id}/triage`);
+    await laeuft;
+    const entscheidung = await post(app, paula, `/anfragen/${a.id}/entscheidungen`, {
+      aktion: 'annehmen',
+    });
+    expect(entscheidung.status).toBe(201);
+    freigeben();
+    const res = await neustart;
+    expect(res.status).toBe(409);
+    expect(await expectContract(res, 'startTriage')).toMatchObject({
+      detail: 'Diese Anfrage ist bereits entschieden.',
+    });
+    expect(memory.state().triagen).toHaveLength(1);
+    expect((await detail(app, sven, a.id)).verlauf?.map((v) => v.art)).toEqual([
+      'eingegangen',
+      'triage',
+      'entschieden',
+    ]);
   });
 
   it('ohne eingerichtete KI: 503', async () => {

@@ -33,7 +33,7 @@ function speicher(state?: unknown) {
     state === undefined ? {} : { persistence: { load: () => state, save() {} } },
   );
   const als = (user: Parameters<typeof memory.forUser>[0]): Store => memory.forUser(user, '', ctx);
-  return { memory, als };
+  return { memory, als, ki: memory.kiDienst(ctx) };
 }
 
 describe('Memory-Store: Zustand und Speicherung', () => {
@@ -119,9 +119,9 @@ describe('Memory-Store: Zustand und Speicherung', () => {
 
 describe('Memory-Store: Status und Verlauf', () => {
   it('Triage ändert den Status nicht; Öffnen setzt in_pruefung, je Person ein Verlaufseintrag', async () => {
-    const { als } = speicher();
+    const { als, ki } = speicher();
     const a = await als(mara).anfragen.create(mara.id, eingang);
-    await als(mara).triagen.save(a.id, ungueltig);
+    await ki.speichereTriage(a.id, ungueltig);
     expect((await als(sven).anfragen.get(a.id))?.status).toBe('neu');
 
     await als(sven).anfragen.oeffnen(a.id, sven.id);
@@ -196,10 +196,10 @@ describe('Memory-Store: Status und Verlauf', () => {
 
 describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)', () => {
   it('Mandantin: nur eigene Anfragen, keine Triage, Entscheidungen oder Verlauf, nur sich selbst als Person', async () => {
-    const { als } = speicher();
+    const { als, ki } = speicher();
     const eigen = await als(mara).anfragen.create(mara.id, eingang);
     const fremd = await als(erika).anfragen.create(erika.id, eingang);
-    await als(mara).triagen.save(eigen.id, ungueltig);
+    await ki.speichereTriage(eigen.id, ungueltig);
     const m = als(mara);
     expect((await m.anfragen.list({ alle: true, mandantId: mara.id })).map((a) => a.id)).toEqual([
       eigen.id,
@@ -232,6 +232,8 @@ describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)'
     await expect(als(mara).anfragen.create(erika.id, eingang)).rejects.toThrow(
       /Keine Berechtigung/,
     );
+    // Auch für die eigene Anfrage nicht: Die Triage beim Anlegen schreibt der KI-Dienst.
+    await expect(als(mara).triagen.save(a.id, ungueltig)).rejects.toThrow(/Keine Berechtigung/);
     await expect(als(erika).triagen.save(a.id, ungueltig)).rejects.toThrow(/Keine Berechtigung/);
     await expect(als(mara).anfragen.oeffnen(a.id, mara.id)).rejects.toThrow(/Keine Berechtigung/);
     await expect(als(sven).anfragen.oeffnen(a.id, paula.id)).rejects.toThrow(/Keine Berechtigung/);
@@ -258,6 +260,69 @@ describe('Memory-Store: Sichtbarkeit und Schreibrechte wie RLS (zweite Schicht)'
       }),
     ).rejects.toThrow(/Keine Berechtigung/);
     expect((await als(sven).anfragen.get(a.id))?.status).toBe('neu');
+    expect(await als(sven).triagen.current(a.id)).toBeNull();
+  });
+});
+
+describe('Memory-Store: Triage nur über den KI-Dienst oder die Kanzlei, nie nach einer Entscheidung', () => {
+  const annehmen = (anfrageId: string) => ({
+    anfrageId,
+    aktion: 'annehmen' as const,
+    rechtsgebiet: null,
+    dringlichkeit: null,
+    begruendung: null,
+    an: null,
+    entschiedenVon: sven.id,
+    vorher: { rechtsgebiet: null, dringlichkeit: null },
+  });
+
+  it('KI-Dienst speichert die Triage der neuen Anfrage: ohne Person im Verlauf, Status bleibt', async () => {
+    const { als, ki } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    const row = await ki.speichereTriage(a.id, ungueltig);
+    expect(row).toMatchObject({
+      anfrageId: a.id,
+      gueltig: false,
+      erstelltAm: ctx.now().toISOString(),
+    });
+    expect(await als(sven).triagen.current(a.id)).toEqual(row);
+    expect((await als(sven).verlauf.list(a.id)).at(-1)).toMatchObject({
+      art: 'triage',
+      personId: null,
+    });
+    expect((await als(sven).anfragen.get(a.id))?.status).toBe('neu');
+  });
+
+  it('KI-Dienst: unbekannte Anfrage → Fehler, nichts gespeichert', async () => {
+    const { memory, ki } = speicher();
+    await expect(ki.speichereTriage('unbekannt', ungueltig)).rejects.toThrow(/nicht gefunden/);
+    expect(memory.state().triagen).toEqual([]);
+  });
+
+  it('nach einer Entscheidung: KonfliktError für KI-Dienst und Kanzlei, keine Triage, kein Verlauf', async () => {
+    const { memory, als, ki } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    await als(sven).entscheidungen.create(annehmen(a.id));
+    await expect(ki.speichereTriage(a.id, ungueltig)).rejects.toBeInstanceOf(KonfliktError);
+    await expect(als(paula).triagen.save(a.id, ungueltig)).rejects.toBeInstanceOf(KonfliktError);
+    expect(memory.state().triagen).toEqual([]);
+    expect((await als(sven).verlauf.list(a.id)).map((v) => v.art)).toEqual([
+      'eingegangen',
+      'entschieden',
+    ]);
+  });
+
+  it('Triage und Entscheidung gleichzeitig: die Entscheidung gewinnt, danach keine Triage', async () => {
+    const { memory, als, ki } = speicher();
+    const a = await als(mara).anfragen.create(mara.id, eingang);
+    const [entschieden, triage] = await Promise.allSettled([
+      als(sven).entscheidungen.create(annehmen(a.id)),
+      ki.speichereTriage(a.id, ungueltig),
+    ]);
+    expect(entschieden.status).toBe('fulfilled');
+    expect(triage.status).toBe('rejected');
+    expect((triage as PromiseRejectedResult).reason).toBeInstanceOf(KonfliktError);
+    expect(memory.state().triagen).toEqual([]);
   });
 });
 

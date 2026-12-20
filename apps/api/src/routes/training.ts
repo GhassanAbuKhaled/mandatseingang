@@ -10,13 +10,11 @@ export function trainingRoutes(deps: AppDeps) {
   return new Hono<AppEnv>().get('/training/export', allow('training:exportieren'), async (c) => {
     const store = c.var.store;
     const zeilen: string[] = [];
+    // Auswahl und KI-Vorschlag aus der Entscheidung (`vorher`): was die Person damals sah.
     for (const e of await store.entscheidungen.listAll()) {
-      const [anfrage, triage] = await Promise.all([
-        store.anfragen.get(e.anfrageId),
-        store.triagen.current(e.anfrageId),
-      ]);
-      if (anfrage && istTrainingsbeispiel(triage, e))
-        zeilen.push(toTrainingLine(anfrage, triage, e));
+      if (!istTrainingsbeispiel(e)) continue;
+      const anfrage = await store.anfragen.get(e.anfrageId);
+      if (anfrage) zeilen.push(toTrainingLine(anfrage, e));
     }
     return c.body(zeilen.map((z) => `${z}\n`).join(''), 200, {
       'content-type': 'application/x-ndjson; charset=utf-8',
