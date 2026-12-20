@@ -22,10 +22,13 @@
     "dev:demo": "VITE_DEMO=true vite --config apps/web/vite.config.ts",
     "build": "vite build --config apps/web/vite.config.ts",
     "eval:suche": "tsx scripts/eval-suche.ts",
-    "build:demo": "VITE_DEMO=true vite build --config apps/web/vite.config.ts"
+    "build:demo": "VITE_DEMO=true vite build --config apps/web/vite.config.ts",
+    "contract:check": "bash scripts/contract-check.sh",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@supabase/supabase-js": "^2.120.1",
     "@types/node": "^24",
     "concurrently": "^10.1.0",

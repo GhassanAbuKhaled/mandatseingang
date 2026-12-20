@@ -1,0 +1,259 @@
+# CI/CD des Prototyp-Starters
+#
+# Was jeder Job beweist (die ersten fünf sind die „Prüfungen“ auf der Startseite, siehe
+# apps/web/src/lib/ci.ts; ein Test hält beide Listen gleich):
+#
+#   check        Der Vertrag ist aktuell (generierte Typen == Stand im Repo), Lint, Typen, Unit-Tests,
+#                Suchqualität (BM25 Hit@3 nicht schlechter als die Messung minus 0,1), die Demo baut,
+#                und das gebaute Bundle enthält keine Geheimnisse und keinen Server-Code.
+#   contract     (nur Pull Requests) Der Vertrag (openapi.yaml) bricht gegenüber dem Ziel-Branch keine
+#                bestehende Schnittstelle (oasdiff, Schwere ERR).
+#   integration  API und Datenbank gegen ein echtes lokales Supabase: Migrationen, RLS, Rollen.
+#   e2e          Playwright klickt die gebaute Demo durch (Notiz anlegen, Rollenwechsel, Löschen,
+#                Neuladen, Zurücksetzen).
+#   secrets      gitleaks durchsucht die gesamte Git-Historie nach Zugangsdaten.
+#
+#   pages-build  (nur Push auf main, nur mit PAGES_AKTIV=true, nur wenn alle Prüfungen grün sind)
+#                Baut die Demo mit Version, Commit und Repository-Adresse für GitHub Pages.
+#   deploy       Veröffentlicht auf GitHub Pages. Läuft in der Umgebung `produktion`: ohne Freigabe
+#                durch die dort eingetragene Person wird nichts veröffentlicht.
+#   release      Legt Tag und GitHub-Release an; die Notizen sind die Commit-Titel seit dem letzten
+#                Release (beim ersten Release alle Commits).
+#
+# Einmalige Einstellungen auf GitHub (macht der Besitzer; dieser Workflow ändert nichts davon):
+#   1. Settings → Pages → Source: „GitHub Actions“.
+#   2. Settings → Environments → neue Umgebung `produktion` → „Required reviewers“: mindestens eine
+#      Person eintragen (das ist die Freigabe vor jeder Veröffentlichung). Optional nur main erlauben.
+#   3. Settings → Secrets and variables → Actions → Variables → `PAGES_AKTIV` = `true`.
+#      Ohne diese Variable laufen nur die Prüfungen, es wird nichts gebaut oder veröffentlicht.
+#   4. Gehört das Repository einer GitHub-Organisation: gitleaks-action braucht dort eine Lizenz
+#      (Secret `GITLEAKS_LICENSE`); bei privaten Konten ist sie kostenlos.
+#   5. Empfohlen: Branch-Schutz für main mit den Prüfungen oben als „Required status checks“.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Neuer Push auf denselben Pull Request bricht den alten Lauf ab; auf main läuft jeder Lauf zu Ende.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+  # Version der Supabase CLI, mit der supabase/config.toml erzeugt wurde.
+  SUPABASE_CLI_VERSION: '2.98.2'
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generierte Vertragstypen sind aktuell
+        run: |
+          npm run contract:generate
+          git diff --exit-code packages/contract/src
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      # 0,9 = gemessener BM25 Hit@3 (1,00, `npm run eval:suche -- --nur-bm25`) minus 0,1.
+      - name: Suchqualität (BM25 Hit@3)
+        run: npm run eval:suche -- --nur-bm25 --mindestens 0.9
+      - run: npm run build:demo
+      - name: Bundle ohne Geheimnisse und Server-Code
+        run: node scripts/check-bundle.mjs apps/web/dist
+
+  contract:
+    name: contract
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # der Vergleich braucht den Ziel-Branch
+          persist-credentials: false
+      - name: Vertrag gegen den Ziel-Branch prüfen
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: npm run contract:check -- "origin/${BASE_REF}"
+
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Lokales Supabase starten
+        run: supabase start -x studio,imgproxy,storage-api,realtime,edge-runtime,logflare,vector,supavisor
+      - name: .env.local und .env.admin.local schreiben
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/supabase-status.env"
+          STATUS_FILE="$RUNNER_TEMP/supabase-status.env" node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from './scripts/lib/env.mjs';
+          const status = parseStatusEnv(readFileSync(process.env.STATUS_FILE, 'utf8'));
+          writeFileSync('.env.local', buildEnvLocal(status), { mode: 0o600 });
+          writeFileSync('.env.admin.local', buildEnvAdmin(status), { mode: 0o600 });
+          JS
+      - run: supabase db reset
+      - name: Demo-Benutzer anlegen
+        run: node --env-file=.env.local --env-file=.env.admin.local scripts/seed-users.mjs
+      - run: npm run test:integration
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Der Webserver (npm run build:demo && vite preview, Port 4173) startet über playwright.config.ts.
+      - run: npm run test:e2e
+      - name: Bericht sichern
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-bericht
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks listet bei Pull Requests deren Commits
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # gesamte Historie
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # nur für Organisationen nötig
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  pages-build:
+    name: pages-build
+    needs: [check, contract, integration, e2e, secrets]
+    # `contract` läuft nur bei Pull Requests und ist hier „übersprungen“; ohne Statusfunktion würde
+    # auch dieser Job übersprungen. Die vier anderen müssen wirklich erfolgreich gewesen sein.
+    if: >-
+      ${{ !cancelled() && !failure()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && vars.PAGES_AKTIV == 'true'
+      && needs.check.result == 'success' && needs.integration.result == 'success'
+      && needs.e2e.result == 'success' && needs.secrets.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Version berechnen
+        id: version
+        run: echo "version=v$(date -u +%Y.%m.%d)-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Demo für GitHub Pages bauen
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_VERSION: ${{ steps.version.outputs.version }}
+          VITE_COMMIT: ${{ github.sha }}
+          VITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          npm run build:demo
+          node scripts/check-bundle.mjs apps/web/dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/dist
+
+  deploy:
+    name: deploy
+    needs: pages-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: produktion # Freigabe durch die Person, die dort als „Required reviewer“ steht
+      url: ${{ steps.pages.outputs.page_url }}
+    # Nur ein Deploy gleichzeitig, ein laufender wird nie abgebrochen.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
+
+  release:
+    name: release
+    needs: [pages-build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Tags und Historie für die Release-Notizen
+          persist-credentials: false
+      - name: Tag und GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pages-build.outputs.version }}
+        run: |
+          if previous="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA" 2>/dev/null)"; then
+            range="${previous}..${GITHUB_SHA}"
+          else
+            range="${GITHUB_SHA}" # erstes Release: alle Commits
+          fi
+          git log --pretty='- %s' "$range" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "- Keine Änderungen seit ${previous:-dem Anfang}." > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
