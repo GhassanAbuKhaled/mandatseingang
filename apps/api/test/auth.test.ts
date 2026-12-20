@@ -62,3 +62,19 @@ describe('Anmeldung', () => {
     expect(DEMO_USERS.map((u) => u.role)).toEqual(['mandant', 'sachbearbeitung', 'partner']);
   });
 });
+
+describe('Rollenprüfung an zentraler Stelle', () => {
+  const fremderAnbieter = (user: unknown) => ({
+    authenticate: () => Promise.resolve(user as AuthUser),
+  });
+
+  it.each([
+    ['Rolle admin', { id: mara.id, email: mara.email, name: mara.name, role: 'admin' }],
+    ['keine Rolle', { id: mara.id, email: mara.email, name: mara.name }],
+  ])('Anbieter liefert einen Benutzer mit %s: 401', async (_name, user) => {
+    const { app } = makeApp({ auth: fremderAnbieter(user) });
+    const res = await app.request('/api/me', { headers: { authorization: 'Bearer irgendwas' } });
+    expect(res.status).toBe(401);
+    await expectContract(res, 'getMe');
+  });
+});

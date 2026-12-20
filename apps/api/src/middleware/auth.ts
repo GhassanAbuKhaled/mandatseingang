@@ -1,4 +1,4 @@
-import { can, type Action } from '@plattform/auth';
+import { can, isRole, type Action } from '@plattform/auth';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv, AuthProvider } from '../deps.ts';
 import { problem } from '../problem.ts';
@@ -9,7 +9,8 @@ export function requireUser(auth: AuthProvider) {
     const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '');
     const token = match?.[1];
     const user = token ? await auth.authenticate(token) : null;
-    if (!token || !user) return problem(c, 401, 'Nicht angemeldet');
+    // Die Rollenprüfung gilt für jeden Anbieter, nicht nur für den Demo-Login.
+    if (!token || !user || !isRole(user.role)) return problem(c, 401, 'Nicht angemeldet');
     c.set('user', user);
     c.set('token', token);
     await next();

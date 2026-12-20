@@ -66,3 +66,45 @@ describe('Notizen', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('Notizen: Rechte und Anmeldung beim Löschen und Anlegen', () => {
+  it('Mara darf nicht löschen: 403, die Notiz bleibt', async () => {
+    const { app, memory } = makeApp();
+    const notiz = await create(app, mara, 'bleibt');
+    const res = await app.request(`/api/notizen/${notiz.id}`, {
+      method: 'DELETE',
+      headers: bearer(mara),
+    });
+    expect(res.status).toBe(403);
+    await expectContract(res, 'deleteNotiz');
+    expect(memory.state().notizen).toHaveLength(1);
+  });
+
+  it('Löschen mit einer id, die keine UUID ist: 404 (der Vertrag kennt hier kein 400)', async () => {
+    const { app } = makeApp();
+    const res = await app.request('/api/notizen/kein-uuid', {
+      method: 'DELETE',
+      headers: bearer(paula),
+    });
+    expect(res.status).toBe(404);
+    await expectContract(res, 'deleteNotiz');
+  });
+
+  it('ohne Anmeldung: Anlegen und Löschen geben 401', async () => {
+    const { app, memory } = makeApp();
+    const notiz = await create(app, mara, 'bleibt');
+
+    const post = await app.request('/api/notizen', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ titel: 'X', inhalt: '' }),
+    });
+    expect(post.status).toBe(401);
+    await expectContract(post, 'createNotiz');
+
+    const del = await app.request(`/api/notizen/${notiz.id}`, { method: 'DELETE' });
+    expect(del.status).toBe(401);
+    await expectContract(del, 'deleteNotiz');
+    expect(memory.state().notizen).toHaveLength(1);
+  });
+});
