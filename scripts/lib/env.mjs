@@ -27,10 +27,34 @@ const MANAGED_KEYS = [
 ];
 
 /**
+ * Geheime Supabase-Schlüssel (umgehen RLS). Sie gehören nur in `.env.admin.local`; `buildEnvLocal`
+ * entfernt sie aus einer alten `.env.local`, denn diese Datei lädt der API-Prozess.
+ */
+const SECRET_KEYS = ['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
+
+/** @param {string} line */
+const keyOf = (line) => /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line)?.[1];
+
+/**
+ * Warnung für `npm run setup`, wenn der bisherige Inhalt von `.env.local` geheime Schlüssel
+ * enthielt (die `buildEnvLocal` entfernt); sonst `null`. Nennt nur die Namen, nie die Werte.
+ * @param {string} existing
+ * @returns {string | null}
+ */
+export function secretKeyWarning(existing) {
+  const found = SECRET_KEYS.filter((key) =>
+    existing.split(/\r?\n/).some((line) => keyOf(line) === key),
+  );
+  if (found.length === 0) return null;
+  return `.env.local enthielt ${found.join(', ')}. Der Eintrag wurde entfernt: Der geheime Schlüssel steht nur in .env.admin.local, die API lädt ihn nicht.`;
+}
+
+/**
  * Baut den Inhalt von `.env.local` (API und Web) aus dem Status des lokalen Supabase.
  * Der geheime Schlüssel steht bewusst nicht darin: Der API-Prozess lädt diese Datei.
  * Zeilen `NAME=Wert` des bisherigen Inhalts (`existing`) mit anderen Schlüsseln, z. B.
- * `ANTHROPIC_API_KEY` oder `AI_PROVIDER`, bleiben erhalten.
+ * `ANTHROPIC_API_KEY` oder `AI_PROVIDER`, bleiben erhalten; geheime Schlüssel
+ * (`SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) werden entfernt.
  * @param {Record<string, string>} status
  * @param {string} [existing]
  * @returns {string}
@@ -43,8 +67,8 @@ export function buildEnvLocal(status, existing = '') {
   const url = status.API_URL;
   const publishableKey = status.PUBLISHABLE_KEY;
   const kept = existing.split(/\r?\n/).filter((line) => {
-    const name = /^\s*([A-Za-z_][A-Za-z0-9_]*)=/.exec(line)?.[1];
-    return name !== undefined && !MANAGED_KEYS.includes(name);
+    const name = keyOf(line);
+    return name !== undefined && !MANAGED_KEYS.includes(name) && !SECRET_KEYS.includes(name);
   });
   const hasProvider = kept.some((line) => /^\s*AI_PROVIDER=/.test(line));
   return [

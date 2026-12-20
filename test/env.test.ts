@@ -1,5 +1,15 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from '../scripts/lib/env.mjs';
+import {
+  buildEnvAdmin,
+  buildEnvLocal,
+  parseStatusEnv,
+  secretKeyWarning,
+} from '../scripts/lib/env.mjs';
+
+const root = join(import.meta.dirname, '..');
 
 // Format wie `supabase status -o env`: Werte in doppelten Anführungszeichen (Schlüssel sind Dummys).
 const STATUS = `ANON_KEY="eyJdummy.anon.key"
@@ -69,6 +79,65 @@ describe('buildEnvLocal', () => {
 
   it('nennt fehlende Status-Werte', () => {
     expect(() => buildEnvLocal({ API_URL: 'x' })).toThrow(/PUBLISHABLE_KEY/);
+  });
+
+  it('entfernt geheime Schlüssel aus einer alten .env.local, behält den Rest', () => {
+    const alt =
+      'SUPABASE_SECRET_KEY=sb_secret_abc\nANTHROPIC_API_KEY=sk-dummy\n  SUPABASE_SERVICE_ROLE_KEY=eyJ.alt\n';
+    const next = buildEnvLocal(parseStatusEnv(STATUS), alt);
+    expect(next).not.toContain('SUPABASE_SECRET_KEY');
+    expect(next).not.toContain('sb_secret_abc');
+    expect(next).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    expect(next.split('\n')).toContain('ANTHROPIC_API_KEY=sk-dummy');
+  });
+});
+
+describe('secretKeyWarning', () => {
+  it('warnt auf Deutsch und nennt die entfernten Schlüssel', () => {
+    const warnung = secretKeyWarning(
+      'SUPABASE_SECRET_KEY=sb_secret_abc\nSUPABASE_SERVICE_ROLE_KEY=x\n',
+    );
+    expect(warnung).toMatch(/^\.env\.local enthielt SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY/);
+    expect(warnung).toContain('.env.admin.local');
+    expect(warnung).not.toContain('sb_secret_abc');
+  });
+
+  it('schweigt ohne geheime Schlüssel', () => {
+    expect(secretKeyWarning('ANTHROPIC_API_KEY=sk\n# SUPABASE_SECRET_KEY=alt\n')).toBeNull();
+    expect(secretKeyWarning('')).toBeNull();
+  });
+});
+
+describe('Env-Vorlagen', () => {
+  const beispiel = readFileSync(join(root, '.env.example'), 'utf8');
+  const admin = readFileSync(join(root, '.env.admin.example'), 'utf8');
+  const variablen = (text: string) =>
+    [...text.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]);
+
+  it('.env.example enthält den geheimen Schlüssel nicht, .env.admin.example nur ihn', () => {
+    expect(variablen(beispiel)).not.toContain('SUPABASE_SECRET_KEY');
+    expect(variablen(admin)).toEqual(['SUPABASE_SECRET_KEY']);
+    expect(admin).toContain('nur in .env.admin.local');
+  });
+
+  it('.env.example nennt die Build-Variablen der Web-App', () => {
+    for (const name of ['VITE_DEMO', 'VITE_BASE', 'VITE_REPO_URL', 'VITE_VERSION', 'VITE_COMMIT']) {
+      expect(variablen(beispiel), name).toContain(name);
+    }
+  });
+
+  it('beide Vorlagen sind eingecheckt (nicht von .gitignore erfasst)', () => {
+    const ignoriert = (datei: string) => {
+      try {
+        execFileSync('git', ['check-ignore', '-q', datei], { cwd: root });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(ignoriert('.env.example')).toBe(false);
+    expect(ignoriert('.env.admin.example')).toBe(false);
+    expect(ignoriert('.env.admin.local')).toBe(true);
   });
 });
 

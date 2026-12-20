@@ -20,7 +20,7 @@ Die Demo (`npm run dev:demo`) braucht nur Node.
 
 `npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://localhost:3000`). Anleitungen für Route, Rolle und Vertrag stehen in [`wissen/`](wissen/).
 
-**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten. Beide Dateien sind git-ignoriert. Wer eine ältere `.env.local` mit `SUPABASE_SECRET_KEY` hat, führt `npm run setup` erneut aus.
+**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
 
 ## Lokale Demo-Logins
 

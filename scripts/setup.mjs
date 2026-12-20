@@ -3,7 +3,7 @@
 // Zeigt bei einem Fehler, was zu tun ist.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { buildEnvAdmin, buildEnvLocal, parseStatusEnv } from './lib/env.mjs';
+import { buildEnvAdmin, buildEnvLocal, parseStatusEnv, secretKeyWarning } from './lib/env.mjs';
 
 const ok = (text) => console.log(`✓ ${text}`);
 
@@ -73,13 +73,15 @@ ok('Supabase lokal gestartet');
 const status = runOrFail('`supabase status`', 'supabase', ['status', '-o', 'env'], undefined);
 const statusValues = parseStatusEnv(status.stdout);
 // Beide Dateien nur für den Besitzer lesbar (0600), auch wenn sie schon existierten. Eigene Einträge
-// in .env.local (z. B. ANTHROPIC_API_KEY) bleiben erhalten.
+// in .env.local (z. B. ANTHROPIC_API_KEY) bleiben erhalten, geheime Supabase-Schlüssel nicht.
 function writePrivate(file, content) {
   writeFileSync(file, content, { mode: 0o600 });
   chmodSync(file, 0o600);
 }
 const existingLocal = existsSync('.env.local') ? readFileSync('.env.local', 'utf8') : '';
 writePrivate('.env.local', buildEnvLocal(statusValues, existingLocal));
+const warning = secretKeyWarning(existingLocal);
+if (warning) console.warn(`⚠ ${warning}`);
 writePrivate('.env.admin.local', buildEnvAdmin(statusValues));
 
 // 4. Datenbank neu aufbauen und Demo-Benutzer anlegen.
