@@ -77,10 +77,33 @@ describe('generateChecked', () => {
       attempts: 2,
       model: 'm',
       source: 'live',
+      lastValue: valid,
     });
     expect(requests[1]!.user).toContain(
       '\n- Frist fehlt\n- Aktenzeichen unbekannt\nAntworten Sie erneut',
     );
+  });
+
+  it('gibt bei ok:false den letzten Wert zurück, wenn der letzte Versuch nur die fachliche Prüfung verfehlt', async () => {
+    const zweiter = { prioritaet: 'normal', grund: 'zweiter Versuch' };
+    const { provider } = scripted(valid, zweiter);
+    const result = await generateChecked(provider, base, (v) => [`Grund: ${v.grund}`]);
+    expect(result).toMatchObject({ ok: false, errors: ['Grund: zweiter Versuch'] });
+    expect(result.ok === false && result.lastValue).toEqual(zweiter);
+  });
+
+  it('lässt lastValue weg, wenn der letzte Versuch am Schema scheitert', async () => {
+    const { provider } = scripted(valid, { prioritaet: 'dringend' });
+    const result = await generateChecked(provider, base, () => ['Frist fehlt']);
+    expect(result.ok).toBe(false);
+    expect(result).not.toHaveProperty('lastValue');
+  });
+
+  it('lässt lastValue weg, wenn der letzte Versuch ein ProviderError ist', async () => {
+    const { provider } = scripted(valid, new ProviderError('Netz weg'));
+    const result = await generateChecked(provider, base, () => ['Frist fehlt']);
+    expect(result).toMatchObject({ ok: false, errors: ['Anbieter nicht erreichbar: Netz weg'] });
+    expect(result).not.toHaveProperty('lastValue');
   });
 
   it('zählt einen ProviderError als Versuch; zwei davon ergeben ok:false', async () => {

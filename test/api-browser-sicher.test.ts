@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importGraph, nodeModule } from './import-graph.ts';
 
@@ -33,4 +34,31 @@ describe('api: Einstieg index.ts ist browser-sicher', () => {
     );
     expect(verboten).toEqual([]);
   });
+});
+
+// Triage, Prüfungen, Regeln und Beispiele laufen später in der Browser-Demo (Task 17) und das Web
+// importiert `normalize` (Task 20) – schon bevor `index.ts` sie erreicht.
+const DOMAENE = resolve(import.meta.dirname, '../apps/api/src/domain');
+
+describe('api: Domänendateien sind browser-sicher', () => {
+  const dateien = readdirSync(DOMAENE).filter((d) => d.endsWith('.ts'));
+
+  it('es gibt die Domänendateien', () => {
+    expect(dateien).toEqual(expect.arrayContaining(['triage.ts', 'pruefung.ts', 'mock-regeln.ts']));
+  });
+
+  it.each(dateien)(
+    '%s importiert weder Node-Module noch SDK, Server-Einstiege oder supabase-js',
+    (datei) => {
+      const { module } = importGraph(join(DOMAENE, datei), { eigenePakete: true });
+      expect(nodeModule(module)).toEqual([]);
+      expect(
+        [...module].filter((m) =>
+          /^@supabase\/|^@hono\/node-server|^@anthropic-ai\/|^@plattform\/ai\/(server|node)$/.test(
+            m,
+          ),
+        ),
+      ).toEqual([]);
+    },
+  );
 });
