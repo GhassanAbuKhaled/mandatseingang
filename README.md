@@ -53,7 +53,7 @@ Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandant
 | `packages/auth`     | Rollen und `can()`                                                        |
 | `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung  |
 | `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase           |
-| `apps/web`          | React-App: Platzhalter-Startseite, Anmeldung                              |
+| `apps/web`          | React-App: Eingang, Anfrage, Mandantenportal, Wissensbasis, Messung       |
 | `supabase`          | Migrationen (Rollen, Fachtabellen mit RLS), lokale Konfiguration (5543x)  |
 | `scripts`           | Setup, Benutzer, Beispiele, Supabase-Prüfung, Suchmessung, Bundle-Prüfung |
 | `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))              |

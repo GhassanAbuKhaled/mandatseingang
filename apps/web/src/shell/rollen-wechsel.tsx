@@ -12,6 +12,8 @@ export interface RollenWechselProps {
   onWechsel: (id: string) => void;
   /** Name der aktuellen Person (mit Initialen-Avatar) */
   name?: string | null;
+  /** Farbe des Avatars: Marke (Kanzlei) oder Signal (Mandantin), wie im Entwurf */
+  avatar?: 'marke' | 'signal';
 }
 
 function initialen(name: string): string {
@@ -24,7 +26,13 @@ function initialen(name: string): string {
 }
 
 /** Segment-Schalter für die Rolle im Demo-Modus (Pfeiltasten wechseln), dazu Avatar und Name. */
-export function RollenWechsel({ optionen, aktiv, onWechsel, name }: RollenWechselProps) {
+export function RollenWechsel({
+  optionen,
+  aktiv,
+  onWechsel,
+  name,
+  avatar = 'marke',
+}: RollenWechselProps) {
   return (
     <div className="flex flex-wrap items-center gap-3.5">
       <RadioGroup.Root
@@ -51,7 +59,7 @@ export function RollenWechsel({ optionen, aktiv, onWechsel, name }: RollenWechse
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="flex size-[34px] items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-paper"
+            className={`flex size-[34px] items-center justify-center rounded-full text-[13px] font-semibold ${avatar === 'signal' ? 'bg-signal text-signal-ink' : 'bg-brand text-paper'}`}
           >
             {initialen(name)}
           </span>

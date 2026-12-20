@@ -1,11 +1,4 @@
-import {
-  Bm25Retriever,
-  istPassagenDatei,
-  MockProvider,
-  parsePassage,
-  RecordedProvider,
-  type Passage,
-} from '@plattform/ai';
+import { Bm25Retriever, MockProvider, RecordedProvider, type Passage } from '@plattform/ai';
 import type { AuthUser } from '@plattform/auth';
 import {
   AUFNAHMEN,
@@ -20,6 +13,7 @@ import {
   type MemoryState,
   type Persistence,
 } from 'api';
+import { PASSAGEN } from './wissen.ts';
 
 /**
  * Schlüssel des Demo-Zustands im localStorage, je Basis-Pfad des Builds (`VITE_BASE`): Mehrere
@@ -31,23 +25,8 @@ export const demoStorageKey = (basePath: string = import.meta.env.BASE_URL) =>
 /** Schlüssel dieses Builds. */
 export const DEMO_STORAGE_KEY = demoStorageKey();
 
-/**
- * Die Wissensbasis (`wissen/*.md`) im Bundle, nach Dateiname sortiert wie `loadPassages` auf dem
- * Server – gleiche Reihenfolge, gleiche Treffer, gleiche Prompts (Aufzeichnungen passen).
- * Dokumentation wie `QUELLEN.md` gehört nicht dazu.
- */
-export const DEMO_PASSAGEN: readonly Passage[] = Object.entries(
-  // Dokumentation (Großbuchstaben, z. B. QUELLEN.md) gar nicht erst ins Bundle laden.
-  import.meta.glob<string>(['../../../../wissen/*.md', '!../../../../wissen/[A-Z]*.md'], {
-    query: '?raw',
-    import: 'default',
-    eager: true,
-  }),
-)
-  .map(([pfad, roh]) => ({ name: pfad.split('/').pop() ?? pfad, roh }))
-  .filter(({ name }) => istPassagenDatei(name))
-  .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-  .map(({ name, roh }) => parsePassage(name, roh));
+/** Die Wissensbasis im Bundle (siehe `wissen.ts`), dieselbe, die die Seite „Wissensbasis“ zeigt. */
+export const DEMO_PASSAGEN: readonly Passage[] = PASSAGEN;
 
 export interface DemoBackend {
   /** Beantwortet Anfragen mit der echten Hono-App: gleiche Routen, `can()` und Prüfungen wie der Server. */

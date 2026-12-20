@@ -1,8 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { DEMO_USERS } from 'api';
 import { createMemoryRouter } from 'react-router';
 import { App } from '../src/app.tsx';
+import { createApiClient } from '../src/lib/api.ts';
 import { routes } from '../src/routes.tsx';
 import { createDemoBackend, type DemoBackend } from '../src/lib/demo-backend.ts';
 import { createDemoSession } from '../src/lib/demo-session.ts';
@@ -49,12 +51,57 @@ export function recordingBackend(storage: Storage = memoryStorage()) {
 export function renderApp(
   path: string,
   store: SessionStore = createDemoSession(recordingBackend().backend),
+  { strict = false }: { strict?: boolean } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const app = <App store={store} router={router} queryClient={queryClient} />;
   return {
-    ...render(<App store={store} router={router} queryClient={queryClient} />),
+    ...render(strict ? <StrictMode>{app}</StrictMode> : app),
     router,
     queryClient,
   };
 }
+
+/** Demo-Sitzung, die schon als `user` angemeldet ist. */
+export function sitzungAls(backend: DemoBackend, user: { id: string }): SessionStore {
+  const store = createDemoSession(backend);
+  store.getSnapshot().switchTo?.(user.id);
+  return store;
+}
+
+/** API-Client als eine Person (Demo-Token), z. B. um eine parallele Entscheidung nachzustellen. */
+export const apiAls = (backend: DemoBackend, user: { id: string }) =>
+  createApiClient({ fetch: backend.fetch, getToken: () => `demo:${user.id}` });
+
+/** id einer Beispielanfrage über die echte API (Kanzlei-Sicht), gesucht nach dem Betreff. */
+export async function idVon(backend: DemoBackend, betreff: string): Promise<string> {
+  const { data } = await apiAls(backend, partner).GET('/anfragen');
+  const eintrag = data?.eintraege.find((e) => e.betreff === betreff);
+  if (!eintrag) throw new Error(`Keine Anfrage mit Betreff „${betreff}“`);
+  return eintrag.id;
+}
+
+/**
+ * Backend, dessen JSON-Antworten `patch` ersetzen kann (Rückgabe `undefined` = unverändert), um
+ * seltene Zustände zu zeigen, die die Beispiele nicht haben (z. B. eine ungültige Triage).
+ */
+export function patchBackend(
+  backend: DemoBackend,
+  patch: (req: Request, json: unknown) => unknown,
+): DemoBackend {
+  return {
+    ...backend,
+    fetch: async (req) => {
+      const res = await backend.fetch(req);
+      if (!res.headers.get('content-type')?.includes('json')) return res;
+      const neu = patch(req, await res.clone().json());
+      return neu === undefined
+        ? res
+        : new Response(JSON.stringify(neu), { status: res.status, headers: res.headers });
+    },
+  };
+}
+
+/** Pfad und Methode einer Anfrage, z. B. `GET /api/anfragen`. */
+export const route = (req: Request) => `${req.method} ${new URL(req.url).pathname}`;

@@ -27,6 +27,7 @@
   --color-brand-tint-border: #cfe0d9;
   --color-brand-border: #a9c7bc; /* Knopf im Demo-Hinweis */
   --color-signal: #e8a35c; /* nur Dekoration */
+  --color-signal-ink: #3a230c; /* Text auf signal (Avatar der Mandantin) */
   --color-code: #eef3f1; /* Hintergrund von Inline-Code */
   --color-online: #2e8b57; /* Punkt „angemeldet“ */
 
@@ -64,12 +65,17 @@
   --color-status-angenommen-bg: #e3f0e6;
   --color-status-weitergeleitet: #5b3a86;
   --color-status-weitergeleitet-bg: #f0eaf6;
+  --color-status-abgelehnt: #9a3412;
+  --color-status-abgelehnt-bg: #fbeae5;
   --color-rechtsgebiet: #2e3833;
   --color-rechtsgebiet-bg: #f0efe9;
   --color-danger: #9a3412;
   --color-danger-border: #e2b9a8;
   --color-ki: #1f5a4c;
   --color-ki-bg: #f4f8f6;
+  /* Zeilen-Hover in Tabellen, roter Punkt „CI rot“ */
+  --color-zeile-hover: #fbfbf8;
+  --color-ci-rot: #b42318;
 
   /* Hervorgehobenes Zitat im Anfragetext */
   --color-zitat-bg: #fbebdd;
@@ -87,6 +93,37 @@
   --radius-hero: 20px;
 }
 
+@layer components {
+  /*
+   * Stelle im Anfragetext, die der KI-Vorschlag wörtlich zitiert. Screenreader kündigen <mark>
+   * oft nicht an: Anfang und Ende stehen deshalb unsichtbar als Text davor und danach.
+   */
+  mark.zitat {
+    background-color: var(--color-zitat-bg);
+    color: var(--color-ink);
+    padding: 1px 3px;
+    border-radius: 4px;
+    box-shadow: inset 0 -2px 0 var(--color-zitat-linie);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  mark.zitat::before,
+  mark.zitat::after {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(100%);
+    white-space: nowrap;
+  }
+  mark.zitat::before {
+    content: ' [Zitat der KI] ';
+  }
+  mark.zitat::after {
+    content: ' [Ende des Zitats] ';
+  }
+}
+
 @layer base {
   html {
     background-color: var(--color-paper);
@@ -101,8 +138,12 @@
     outline-offset: 2px;
   }
 
+  /* Textlinks unterstrichen (nicht nur an der Farbe erkennbar); Navigation und Knöpfe nehmen das zurück. */
   a {
     color: var(--color-brand);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
   }
   a:hover {
     color: var(--color-ink);

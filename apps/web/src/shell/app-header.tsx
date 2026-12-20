@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 export interface NavEintrag {
   to: string;
   label: string;
   /** Externer Link (z. B. GitHub): normales `<a>` statt Router-Link. */
   extern?: boolean;
+  /** Auch aktiv auf diesen Pfaden (Präfix), z. B. `/anfrage/` für „Eingang“. */
+  aktivAuf?: readonly string[];
 }
 
 export interface AppHeaderProps {
@@ -23,7 +25,12 @@ const PILLE =
   'rounded-lg px-3 py-2 text-sm text-muted-2 group-hover:bg-surface-soft group-hover:text-ink';
 const PILLE_AKTIV = 'rounded-lg bg-brand-tint px-3 py-2 text-sm font-semibold text-brand';
 
+/** Aktiv auf genau seinem Pfad oder auf einem der Präfixe aus `aktivAuf`. */
+const istAktiv = (eintrag: NavEintrag, pathname: string) =>
+  pathname === eintrag.to || (eintrag.aktivAuf?.some((p) => pathname.startsWith(p)) ?? false);
+
 export function AppHeader({ produkt, untertitel, logo, nav, rechts }: AppHeaderProps) {
+  const { pathname } = useLocation();
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-2.5 sm:px-8">
@@ -43,11 +50,15 @@ export function AppHeader({ produkt, untertitel, logo, nav, rechts }: AppHeaderP
                     <span className={PILLE}>{eintrag.label}</span>
                   </a>
                 ) : (
-                  <NavLink to={eintrag.to} end className={LINK}>
-                    {({ isActive }) => (
-                      <span className={isActive ? PILLE_AKTIV : PILLE}>{eintrag.label}</span>
-                    )}
-                  </NavLink>
+                  <Link
+                    to={eintrag.to}
+                    className={LINK}
+                    aria-current={istAktiv(eintrag, pathname) ? 'page' : undefined}
+                  >
+                    <span className={istAktiv(eintrag, pathname) ? PILLE_AKTIV : PILLE}>
+                      {eintrag.label}
+                    </span>
+                  </Link>
                 )}
               </li>
             ))}

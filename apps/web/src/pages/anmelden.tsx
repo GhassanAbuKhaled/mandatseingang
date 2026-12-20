@@ -56,7 +56,7 @@ export function AnmeldenSeite() {
       <div className="flex flex-col gap-2">
         <h1
           id="anmelden-titel"
-          className="m-0 text-[28px] font-heading tracking-[-0.02em] sm:text-[32px]"
+          className="m-0 text-[28px] leading-tight font-heading tracking-[-0.02em] sm:text-[32px]"
         >
           Anmelden
         </h1>

@@ -182,7 +182,7 @@ describe('Sitzung in der Oberfläche (Supabase-Modus)', () => {
       fetch: apiMit(tokens),
     });
     renderApp('/', store);
-    await screen.findByRole('heading', { name: 'Mandatseingang – im Aufbau', level: 1 });
+    await screen.findByRole('heading', { name: 'Eingang', level: 1 });
 
     tokens['tok-partner'] = null;
     await act(() => store.api.GET('/me'));
@@ -195,8 +195,8 @@ describe('Sitzung in der Oberfläche (Supabase-Modus)', () => {
     const auth = fakeAuth({ sitzung: { access_token: 'tok-partner' } });
     const store = createSupabaseSession({ auth, fetch: apiMit({ 'tok-partner': partner }) });
     const { queryClient } = renderApp('/', store);
-    await screen.findByText('API läuft');
-    expect(queryClient.getQueryCache().findAll({ queryKey: ['health'] })).not.toHaveLength(0);
+    await screen.findByText('Noch keine Anfragen.');
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['anfragen'] })).not.toHaveLength(0);
 
     act(() => authEreignis(auth)('SIGNED_OUT', null));
     expect(await screen.findByRole('heading', { name: 'Anmelden', level: 1 })).toBeInTheDocument();
@@ -228,9 +228,7 @@ describe('Anmelden-Seite (Supabase-Modus)', () => {
     await user.clear(screen.getByLabelText('Passwort'));
     await user.type(screen.getByLabelText('Passwort'), PASSWORT);
     await user.click(screen.getByRole('button', { name: 'Anmelden' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Mandatseingang – im Aufbau', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Eingang', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('paula@musterkanzlei.test')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 

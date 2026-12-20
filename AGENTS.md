@@ -8,7 +8,7 @@ Mandatseingang: Prototyp der Musterkanzlei, aus der Vorlage prototyp-starter erz
 - `packages/auth` – Rollen und `can()` (Rechte-Matrix des Mandatseingangs, `policy.ts`)
 - `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
 - `apps/api` – Hono-API (Anfragen, Triage, Entscheidungen, Personen, Trainingsexport), Fachlogik in `src/domain/`, Speicher: `store/memory.ts` (Demo, spiegelt die RLS) und `store/supabase.ts` (mit dem JWT der Person, RLS greift)
-- `apps/web` – React-App (Platzhalter-Startseite, Anmeldeseite, Demo-Modus)
+- `apps/web` – React-App: Eingang, Anfrage im Detail (Zitate, Quellen, Entscheidung), Mandantenportal, Wissensbasis, Messung, Über diese Demo; Anmeldeseite, Demo-Modus. Zugriff je Seite über `can()` (`src/shell/zugriff.tsx`), Beschriftungen in `src/lib/labels.ts`, Links in `src/lib/links.ts`
 - `supabase/migrations` – Schema, Rollen, RLS, Trigger (Status, Verlauf, Sperren gegen Wettläufe)
 - `scripts/` – Setup, Benutzer (`seed-users.mjs`), Beispiele (`seed-beispiele.ts`), Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
 - `docs/` – Entscheidungen (`docs/adr`), Produktions-Checkliste, Review-Protokoll

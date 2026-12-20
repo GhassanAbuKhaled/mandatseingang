@@ -1,8 +1,11 @@
-import type { Role } from '@plattform/auth';
+import { can } from '@plattform/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router';
 import { commit, repoUrl, version } from './env.ts';
+import { formatTag } from './lib/format.ts';
+import { useHeute } from './lib/heute.ts';
+import { ROLLEN_LABEL } from './lib/labels.ts';
 import { kurzerCommit, repoLinks } from './lib/repo-links.ts';
 import { useDemo, useSession } from './lib/session.ts';
 import { MandatseingangLogo } from './logo.tsx';
@@ -13,11 +16,14 @@ import { DemoBanner } from './shell/demo-banner.tsx';
 import { Footer } from './shell/footer.tsx';
 import { RollenWechsel } from './shell/rollen-wechsel.tsx';
 
-const ROLLEN_LABEL = {
-  mandant: 'Mandant',
-  sachbearbeitung: 'Sachbearbeitung',
-  partner: 'Partner',
-} as const satisfies Record<Role, string>;
+/** Navigation der Kanzlei (Bildschirm 1) und der Mandant:innen (Bildschirm 3). */
+const NAV_KANZLEI: NavEintrag[] = [
+  { to: '/', label: 'Eingang', aktivAuf: ['/anfrage/'] },
+  { to: '/wissen', label: 'Wissensbasis' },
+  { to: '/messung', label: 'Messung der Suche' },
+  { to: '/ueber', label: 'Über diese Demo' },
+];
+const NAV_MANDANT: NavEintrag[] = [{ to: '/mandant', label: 'Meine Anfragen' }];
 
 /** Rahmen jeder Seite: Kopf, Demo-Hinweis, Inhalt (oder Anmeldung), Fußzeile. */
 export function Layout() {
@@ -26,6 +32,9 @@ export function Layout() {
   const queryClient = useQueryClient();
   const [meldung, setMeldung] = useState('');
   const links = repoLinks(repoUrl);
+  const heute = useHeute();
+  const kanzlei = can(session.me ? { role: session.me.rolle } : null, 'anfrage:lesen:alle');
+  const mandant = session.me?.rolle === 'mandant';
 
   // Abgemeldet, egal wie (Knopf, 401 der API, anderer Tab): keine Daten der vorigen Person im
   // Abfrage-Speicher lassen.
@@ -36,7 +45,7 @@ export function Layout() {
     warAngemeldet.current = angemeldet;
   }, [angemeldet, queryClient]);
 
-  const nav: NavEintrag[] = [];
+  const nav = kanzlei ? NAV_KANZLEI : mandant ? NAV_MANDANT : [];
 
   const rechts = demo ? (
     <RollenWechsel
@@ -47,6 +56,7 @@ export function Layout() {
         setMeldung('');
       }}
       name={session.me?.name}
+      avatar={mandant ? 'signal' : 'marke'}
     />
   ) : session.me ? (
     <AngemeldetHinweis
@@ -83,7 +93,7 @@ export function Layout() {
       </a>
       <AppHeader
         produkt="Mandatseingang"
-        untertitel="Musterkanzlei · Prototyp"
+        untertitel={mandant ? 'Musterkanzlei · Mandantenportal' : 'Musterkanzlei · Prototyp'}
         logo={<MandatseingangLogo />}
         nav={nav}
         rechts={rechts}
@@ -91,11 +101,24 @@ export function Layout() {
       {demo && (
         <DemoBanner
           text={
-            <>
-              <strong>Demo-Modus</strong> – alle Daten bleiben in Ihrem Browser.
-            </>
+            mandant ? (
+              <>
+                <strong>Demo-Modus</strong> – alle Daten bleiben in Ihrem Browser. Bitte keine
+                echten Daten eingeben.
+              </>
+            ) : (
+              // Nur, was jetzt stimmt: Die Demo sucht per Stichwort (BM25) im Browser.
+              <>
+                <strong>Demo-Modus</strong> – alle Daten bleiben in Ihrem Browser. Stand:{' '}
+                {formatTag(heute)} · Suche: Stichwortsuche (BM25) im Browser.
+              </>
+            )
           }
-          aktion={{ label: 'Demo zurücksetzen', onClick: () => void demoZuruecksetzen() }}
+          aktion={
+            mandant
+              ? undefined
+              : { label: 'Demo zurücksetzen', onClick: () => void demoZuruecksetzen() }
+          }
           meldung={meldung}
         />
       )}
@@ -113,32 +136,21 @@ export function Layout() {
         )}
       </main>
       <Footer
-        links={
-          <>
-            Mit KI-Unterstützung gebaut, jede Änderung geprüft: siehe{' '}
-            {links ? (
-              <a href={links.reviewProtokoll}>docs/review-protokoll.md</a>
-            ) : (
-              'docs/review-protokoll.md'
-            )}
-          </>
-        }
+        links="Alle Personen, Firmen und Fälle sind fiktiv · keine Rechtsberatung"
         rechts={
-          <>
+          <span className="font-mono text-xs">
             Version {version}
             {commit && (
               <>
                 {' · Commit '}
                 {links ? (
-                  <a href={links.commit(commit)} className="font-mono">
-                    {kurzerCommit(commit)}
-                  </a>
+                  <a href={links.commit(commit)}>{kurzerCommit(commit)}</a>
                 ) : (
-                  <span className="font-mono">{kurzerCommit(commit)}</span>
+                  kurzerCommit(commit)
                 )}
               </>
             )}
-          </>
+          </span>
         }
       />
     </div>
