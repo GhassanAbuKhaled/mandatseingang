@@ -7,15 +7,15 @@ Mandatseingang: Prototyp der Musterkanzlei, aus der Vorlage prototyp-starter erz
 - `packages/contract` – `openapi.yaml` (einzige Quelle), erzeugte Typen, Validator
 - `packages/auth` – Rollen und `can()` (Rechte-Matrix des Mandatseingangs, `policy.ts`)
 - `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
-- `apps/api` – Hono-API (Anfragen, Triage, Entscheidungen, Personen, Trainingsexport), Fachlogik in `src/domain/`, Speicher: `store/memory.ts` (Demo, spiegelt die RLS) und `store/supabase.ts` (folgt mit Task 18)
+- `apps/api` – Hono-API (Anfragen, Triage, Entscheidungen, Personen, Trainingsexport), Fachlogik in `src/domain/`, Speicher: `store/memory.ts` (Demo, spiegelt die RLS) und `store/supabase.ts` (mit dem JWT der Person, RLS greift)
 - `apps/web` – React-App (Platzhalter-Startseite, Anmeldeseite, Demo-Modus)
-- `supabase/migrations` – Schema, Rollen, RLS
-- `scripts/` – Setup, Demo-Benutzer, Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
+- `supabase/migrations` – Schema, Rollen, RLS, Trigger (Status, Verlauf, Sperren gegen Wettläufe)
+- `scripts/` – Setup, Benutzer (`seed-users.mjs`), Beispiele (`seed-beispiele.ts`), Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
 - `docs/` – Entscheidungen (`docs/adr`), Produktions-Checkliste, Review-Protokoll
 
 ## Befehle
 
-- `npm run setup` – lokal einrichten (setzt die lokale Datenbank zurück)
+- `npm run setup` – lokal einrichten (setzt die lokale Datenbank zurück, spielt die Beispiele ein)
 - `npm run dev` – API (3000) und Web (5173); `npm run dev:demo` – Demo ohne Server
 - `npm run check` – Lint, Typen, Unit-Tests (vor jedem Commit)
 - `npm run test:integration` – gegen lokales Supabase; `npm run test:e2e` – Playwright auf der Demo
@@ -39,7 +39,7 @@ Login, Rollen/Rechte, RLS und Migrationen, Datenexport, KI-Prompts, neue Abhäng
 
 ## Hinweise
 
-- Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in `scripts/seed-users.mjs` und die Integrationstests, nie in API oder Browser.
+- Der geheime Supabase-Schlüssel (`.env.admin.local`) gehört nur in die Seed-Skripte (`seed-users.mjs`, `seed-beispiele.ts`) und die Integrationstests, nie in API oder Browser. Die Triage beim Anlegen schreibt die API als technischer Benutzer `ki_dienst` (nur Triagen einfügen, Passwort `KI_DIENST_PASSWORT`).
 - Jede Route braucht eine Operation im Vertrag, jede Vertrags-Operation eine Route und einen Test mit `expectContract`, sonst schlägt der Testlauf fehl.
 - `apps/api/src/index.ts` läuft in der Demo im Browser: dort kein `node:`-Import und kein supabase-js (ein Test prüft das).
 - Gründe der Entscheidungen: [docs/adr](docs/adr/0002-vertrag-zuerst.md).

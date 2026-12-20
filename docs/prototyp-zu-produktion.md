@@ -17,6 +17,7 @@ Ein Prototyp zeigt, dass eine Idee funktioniert. Ein Produkt muss auch dann funk
 - [ ] **Content Security Policy (CSP).** Der Vertrags-Validator (ajv) kompiliert Schemas mit `new Function`. Läuft er im Browser (wie im Demo-Modus), braucht eine strikte CSP `unsafe-eval` oder vorab kompilierte Validatoren (ajv standalone).
 - [ ] **Penetrationstest.** Fremde Augen finden, was Tests und Reviews übersehen.
 - [ ] **Schlüssel rotieren.** Geheimnisse leben nicht ewig; planen Sie, wie Sie sie ohne Ausfall austauschen.
+- [ ] **Technischen KI-Zugang ersetzen.** Im Prototyp speichert die API die Triage beim Anlegen als technischer Benutzer `ki-dienst@musterkanzlei.test` (Rolle `ki_dienst`: darf nur Triagen für offene Anfragen einfügen und nichts lesen; Passwort `KI_DIENST_PASSWORT` in der Server-Umgebung, nie der geheime Schlüssel). Im Betrieb gehört das in eine Warteschlange mit eigenem Worker und eigenem, rotierbarem Zugang, damit eine langsame KI die Anfrage nicht aufhält und der Zugang nicht im API-Prozess liegt.
 - [ ] **Abhängigkeiten aktuell halten.** Bekannte Lücken in Paketen sind der häufigste Einstieg; automatische Updates mit Tests fangen sie ab.
 
 ## Daten und Recht

@@ -22,42 +22,43 @@ Die Demo (`npm run dev:demo`) braucht nur Node.
 
 `npm run dev` startet danach Web ([http://localhost:5173](http://localhost:5173)) und API (`http://127.0.0.1:3000`, nur lokal erreichbar).
 
-**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück und schreibt `.env.local` (API und Web) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für `scripts/seed-users.mjs` und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
+**Hinweis zu `npm run setup`:** Der Befehl setzt die lokale Datenbank zurück, legt die Benutzer an, spielt die sieben Beispiel-Anfragen über die echte API ein und schreibt `.env.local` (API und Web, mit `STICHTAG`, `AI_PROVIDER=recorded` und einem zufälligen `KI_DIENST_PASSWORT`) und `.env.admin.local` (nur der geheime Supabase-Schlüssel, für die Seed-Skripte und die Integrationstests). Fremde Einträge wie `ANTHROPIC_API_KEY` bleiben in `.env.local` erhalten; ein geheimer Schlüssel (`SUPABASE_SECRET_KEY`) in einer älteren `.env.local` wird entfernt, und das Setup meldet es. Beide Dateien sind git-ignoriert; die Vorlagen ohne echte Werte sind `.env.example` und `.env.admin.example`.
 
 ## Lokale Demo-Logins
 
-Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen.
+Drei Benutzer, Passwort `Demo-Passwort-2026`: `mara@musterkanzlei.test` (Mandantin), `sven@musterkanzlei.test` (Sachbearbeitung), `paula@musterkanzlei.test` (Partnerin). Sie gelten nur für das lokale Supabase; `scripts/seed-users.mjs` verweigert andere Adressen. Dazu kommen die fiktiven Absender:innen der Beispiele (gleiches Passwort) und der technische Benutzer `ki-dienst@musterkanzlei.test`: Über ihn speichert die API die Triage beim Anlegen; er darf nur Triagen einfügen und nichts lesen.
 
 ## Befehle
 
-| Befehl                                 | Wirkung                                                              |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `npm run setup`                        | lokal einrichten (Supabase, Migrationen, Demo-Benutzer, Env-Dateien) |
-| `npm run dev`                          | API (Port 3000) und Web (Port 5173) mit lokalem Supabase             |
-| `npm run dev:demo`                     | Demo-Modus ohne Server und ohne Supabase                             |
-| `npm run check`                        | Lint, Typen, Unit-Tests                                              |
-| `npm run test:integration`             | API und Datenbank gegen das lokale Supabase                          |
-| `npm run test:e2e`                     | Playwright klickt die gebaute Demo durch                             |
-| `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                    |
-| `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)          |
-| `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                 |
-| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Hit@3, MRR)                   |
-| `npm run format`                       | Prettier                                                             |
+| Befehl                                 | Wirkung                                                               |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `npm run setup`                        | lokal einrichten (Supabase, Migrationen, Benutzer, Beispiele, Env)    |
+| `npm run seed:beispiele`               | die sieben Beispiele über die API einspielen (nur in leere Datenbank) |
+| `npm run dev`                          | API (Port 3000) und Web (Port 5173) mit lokalem Supabase              |
+| `npm run dev:demo`                     | Demo-Modus ohne Server und ohne Supabase                              |
+| `npm run check`                        | Lint, Typen, Unit-Tests                                               |
+| `npm run test:integration`             | API und Datenbank gegen das lokale Supabase                           |
+| `npm run test:e2e`                     | Playwright klickt die gebaute Demo durch                              |
+| `npm run contract:generate`            | Typen aus `openapi.yaml` erzeugen                                     |
+| `npm run contract:check -- <ref>`      | Breaking Changes gegenüber einem Git-Stand (braucht Docker)           |
+| `npm run build` / `npm run build:demo` | Web-App bauen / statische Demo bauen                                  |
+| `npm run eval:suche`                   | Suchqualität auf `wissen/eval` messen (Hit@3, MRR)                    |
+| `npm run format`                       | Prettier                                                              |
 
 ## Aufbau
 
-| Pfad                | Inhalt                                                                   |
-| ------------------- | ------------------------------------------------------------------------ |
-| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                               |
-| `packages/auth`     | Rollen und `can()`                                                       |
-| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung |
-| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase          |
-| `apps/web`          | React-App: Platzhalter-Startseite, Anmeldung                             |
-| `supabase`          | Migrationen (Rollen), lokale Konfiguration (Ports 5543x)                 |
-| `scripts`           | Setup, Demo-Benutzer, Supabase-Prüfung, Suchmessung, Bundle-Prüfung      |
-| `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))             |
-| `e2e`               | Playwright-Tests                                                         |
-| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                             |
+| Pfad                | Inhalt                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `packages/contract` | OpenAPI-Vertrag, erzeugte Typen, Validator                                |
+| `packages/auth`     | Rollen und `can()`                                                        |
+| `packages/ai`       | KI-Anbieter, `generateChecked`, Suche (BM25, Vektor, hybrid), Auswertung  |
+| `apps/api`          | Hono-API mit Speicher im Arbeitsspeicher (Demo) und in Supabase           |
+| `apps/web`          | React-App: Platzhalter-Startseite, Anmeldung                              |
+| `supabase`          | Migrationen (Rollen, Fachtabellen mit RLS), lokale Konfiguration (5543x)  |
+| `scripts`           | Setup, Benutzer, Beispiele, Supabase-Prüfung, Suchmessung, Bundle-Prüfung |
+| `wissen`            | Wissensbasis und Testanfragen ([Quellen](wissen/QUELLEN.md))              |
+| `e2e`               | Playwright-Tests                                                          |
+| `docs`              | Entscheidungen, Checkliste, Review-Protokoll                              |
 
 ## Demo-Modus
 
