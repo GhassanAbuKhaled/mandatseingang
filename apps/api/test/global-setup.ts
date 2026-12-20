@@ -19,9 +19,6 @@ function isFullApiRun(project: TestProject): boolean {
   return isFullRun({ filtered: Boolean(testNamePattern || changed || shard), onDisk, ran });
 }
 
-// Läuft einmal vor und nach allen Testdateien, egal in welcher Reihenfolge oder in welchem Worker
-// sie laufen. Bei einem vollen Lauf muss die Coverage-Testdatei mitgelaufen sein (sonst würde die
-// Prüfung still entfallen); bei Einzeldateien oder Filtern wird nicht geprüft.
 /**
  * Bis Task 17: Operationen, deren Routen und API-Tests erst dort entstehen. Task 17 löscht diese
  * Liste und damit die Ausnahme.
@@ -37,6 +34,9 @@ const BIS_TASK_17 = [
   'exportTraining',
 ];
 
+// Läuft einmal vor und nach allen Testdateien, egal in welcher Reihenfolge oder in welchem Worker
+// sie laufen. Bei einem vollen Lauf muss die Coverage-Testdatei mitgelaufen sein (sonst würde die
+// Prüfung still entfallen); bei Einzeldateien oder Filtern wird nicht geprüft.
 export default function setup(project: TestProject) {
   clearRecorded();
   return () => {

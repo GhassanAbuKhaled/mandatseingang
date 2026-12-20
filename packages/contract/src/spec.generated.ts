@@ -662,7 +662,12 @@ export const spec = {
           },
           "art": {
             "type": "string",
-            "description": "Art der Quelle, z. B. Gesetz, Leitfaden, Musterfall."
+            "enum": [
+              "gesetz",
+              "leitfaden",
+              "musterfall"
+            ],
+            "description": "Art der Quelle."
           },
           "dokument": {
             "type": "string"

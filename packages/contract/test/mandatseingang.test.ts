@@ -21,7 +21,7 @@ const triage = {
     {
       passageId: 'p1',
       titel: '§ 134 GWB',
-      art: 'Gesetz',
+      art: 'gesetz',
       dokument: 'GWB',
       auszug: 'Ein Vertrag darf erst …',
       rang: 1,
@@ -103,6 +103,10 @@ describe('Triage', () => {
     const ohne: Record<string, unknown> = { ...triage };
     delete ohne.pruefungen;
     expect(v.validateResponse('startTriage', 200, ohne).ok).toBe(false);
+  });
+  it('rejects an unknown Treffer art', () => {
+    const falsch = { ...triage, treffer: [{ ...triage.treffer[0], art: 'Gesetz' }] };
+    expect(v.validateResponse('startTriage', 200, falsch).ok).toBe(false);
   });
   it('rejects a Treffer excerpt over 300 chars', () => {
     const lang = { ...triage, treffer: [{ ...triage.treffer[0], auszug: 'x'.repeat(301) }] };

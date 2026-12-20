@@ -261,8 +261,11 @@ export interface components {
         Treffer: {
             passageId: string;
             titel: string;
-            /** @description Art der Quelle, z. B. Gesetz, Leitfaden, Musterfall. */
-            art: string;
+            /**
+             * @description Art der Quelle.
+             * @enum {string}
+             */
+            art: "gesetz" | "leitfaden" | "musterfall";
             dokument: string;
             abschnitt?: string;
             auszug: string;
