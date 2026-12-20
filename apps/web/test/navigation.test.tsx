@@ -28,6 +28,11 @@ describe('Navigation und Rechte je Rolle', () => {
     );
     expect(screen.getByText('Musterkanzlei · Prototyp')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: EXPORT })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Enthält die Anfragetexte im Wortlaut – im Betrieb vorher pseudonymisieren.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('Sven (Sachbearbeitung): kein Export, stattdessen der Hinweis', async () => {

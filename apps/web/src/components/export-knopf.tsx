@@ -53,6 +53,9 @@ export function ExportKnopf() {
         <Download aria-hidden="true" size={16} strokeWidth={2} />
         Trainingsdaten exportieren (JSONL)
       </Button>
+      <span className="text-[13px] text-muted">
+        Enthält die Anfragetexte im Wortlaut – im Betrieb vorher pseudonymisieren.
+      </span>
       <span role="status" className="text-[13px] text-muted">
         {meldung}
       </span>
