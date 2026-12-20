@@ -97,7 +97,9 @@ describe('secretKeyWarning', () => {
     const warnung = secretKeyWarning(
       'SUPABASE_SECRET_KEY=sb_secret_abc\nSUPABASE_SERVICE_ROLE_KEY=x\n',
     );
-    expect(warnung).toMatch(/^\.env\.local enthielt SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY/);
+    expect(warnung).toMatch(
+      /^\.env\.local enthielt SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY/,
+    );
     expect(warnung).toContain('.env.admin.local');
     expect(warnung).not.toContain('sb_secret_abc');
   });

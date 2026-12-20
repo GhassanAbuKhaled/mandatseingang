@@ -98,9 +98,13 @@ describe('Supabase-Sitzung', () => {
   it('meldet ein nicht erreichbares Supabase auf Deutsch', async () => {
     const store = createSupabaseSession({ auth: fakeAuth(), fetch: apiMit({}) });
     await bereit(store);
-    await expect(store.getSnapshot().signIn!('partner@demo.local', 'netzwerk')).rejects.toThrow(
-      /Supabase ist nicht erreichbar/,
-    );
+    const fehler = await store
+      .getSnapshot()
+      .signIn!('partner@demo.local', 'netzwerk')
+      .catch((e: Error) => e);
+    expect((fehler as Error).message).toMatch(/Supabase ist nicht erreichbar/);
+    // Wie `npm run setup`: die installierte Supabase CLI, nicht `npx`.
+    expect((fehler as Error).message).toContain('Starten Sie es mit: supabase start');
   });
 
   it('meldet ein Konto ohne gültige Rolle ab', async () => {

@@ -7,7 +7,7 @@ export async function checkSupabase(
   url: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<SupabaseCheck> {
-  const message = `Supabase läuft nicht unter ${url}. Starten Sie es mit: npx supabase start`;
+  const message = `Supabase läuft nicht unter ${url}. Starten Sie es mit: supabase start`;
   try {
     const res = await fetchFn(`${url.replace(/\/+$/, '')}/auth/v1/health`, {
       signal: AbortSignal.timeout(TIMEOUT_MS),

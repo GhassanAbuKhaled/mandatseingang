@@ -26,7 +26,7 @@ const MELDUNG = {
     'Supabase ist nicht eingerichtet: VITE_SUPABASE_URL und VITE_SUPABASE_PUBLISHABLE_KEY fehlen in .env.local. Führen Sie npm run setup aus.',
   falscheDaten: 'E-Mail-Adresse oder Passwort ist falsch.',
   supabaseWeg:
-    'Supabase ist nicht erreichbar. Läuft das lokale Supabase? Starten Sie es mit: npx supabase start',
+    'Supabase ist nicht erreichbar. Läuft das lokale Supabase? Starten Sie es mit: supabase start',
   keineRolle: 'Ihr Konto hat keine gültige Rolle. Melden Sie sich mit einem der Demo-Konten an.',
   apiWeg: 'Die API ist nicht erreichbar. Läuft npm run dev?',
   abgelaufen: 'Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.',
