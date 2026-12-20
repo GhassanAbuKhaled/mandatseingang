@@ -8,7 +8,7 @@ Vorlage für KI-gestützte Prototypen. Lesen Sie diese Datei, bevor Sie Code än
 - `packages/auth` – Rollen und `can()` (Rechte-Matrix)
 - `packages/ai` – Anbieter (mock, recorded, Claude, OpenAI-kompatibel), `generateChecked`, Suche (BM25, Vektor, hybrid), `evaluate`
 - `apps/api` – Hono-API, Speicher: `store/memory.ts` (Demo) und `store/supabase.ts`
-- `apps/web` – React-App (Start `/`, `/notizen`, `/anmelden`, Demo-Modus)
+- `apps/web` – React-App (Start `/`, `/notizen`, Anmeldeseite, Demo-Modus)
 - `supabase/migrations` – Schema, Rollen, RLS; `wissen/` – Beispielwissen und Testfragen für die Suche
 - `scripts/` – Setup, Demo-Benutzer, Prüfungen; `.github/workflows/ci.yml` – CI und Freigaben
 - `docs/` – Entscheidungen (`docs/adr`), Produktions-Checkliste, Review-Protokoll

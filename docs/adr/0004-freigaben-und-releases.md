@@ -10,7 +10,7 @@ KI-Werkzeuge können Code zusammenführen, der grün ist, aber nicht gewollt. Ei
 
 Die CI (`.github/workflows/ci.yml`) trennt Prüfen und Veröffentlichen:
 
-- **Prüfungen** (`check`, `contract`, `integration`, `e2e`, `secrets`) laufen bei jedem Push und Pull Request.
+- **Prüfungen** (`check`, `contract`, `integration`, `e2e`, `secrets`) laufen bei Push auf `main` und bei Pull Requests (`contract` nur dort).
 - **Bauen** (`pages-build`): nur bei Push auf `main`, nur mit der Repository-Variable `PAGES_AKTIV=true` und nur, wenn alle Prüfungen grün sind. Die Version hat die Form `vJJJJ.MM.TT-<Lauf>`.
 - **Veröffentlichen** (`deploy`) läuft in der GitHub-Umgebung `produktion`. Dort sind „Required reviewers“ eingetragen: Ohne Freigabe dieser Person wird nichts veröffentlicht.
 - **Release** (`release`): nach erfolgreicher Veröffentlichung legt die CI Tag und GitHub-Release an. Die Notizen sind die Commit-Titel seit dem letzten Release.
