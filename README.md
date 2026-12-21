@@ -45,12 +45,12 @@ Zum Nachlesen: die Prüfungen in [`pruefung.ts`](apps/api/src/domain/pruefung.ts
 1. **`can()` in der API** ([`policy.ts`](packages/auth/src/policy.ts)): Bevor eine Route Daten liest, prüft sie das Recht. Die Oberfläche blendet mit derselben Funktion Seiten aus.
 2. **Row Level Security in Postgres** ([Migration](supabase/migrations/20261220160000_mandatseingang.sql)): Die API fragt Supabase mit dem Token der angemeldeten Person. Auch bei einem Fehler in der API oder einem direkten Zugriff über die Data API von Supabase greifen deshalb die Regeln der Datenbank.
 
-| Rolle                   | darf                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| Mandant:in              | Anfragen stellen, die eigenen Anfragen mit Status sehen                                                 |
-| Sachbearbeitung         | alle Anfragen und KI-Vorschläge sehen, einen neuen Vorschlag anfordern, annehmen, korrigieren, ablehnen |
-| Partner:in              | dazu weiterleiten, Trainingsdaten exportieren, die Personen der Kanzlei sehen                           |
-| `ki_dienst` (technisch) | nur Triagen für offene Anfragen einfügen; liest nichts, und die API lehnt sein Token ab                 |
+| Rolle                   | darf                                                                                                                                           |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mandant:in              | Anfragen stellen, die eigenen Anfragen mit Status sehen                                                                                        |
+| Sachbearbeitung         | alle Anfragen und KI-Vorschläge sehen, Anfragen öffnen (Status „In Prüfung“), einen neuen Vorschlag anfordern, annehmen, korrigieren, ablehnen |
+| Partner:in              | dazu weiterleiten, Trainingsdaten exportieren, die Personen der Kanzlei sehen                                                                  |
+| `ki_dienst` (technisch) | nur Triagen für offene Anfragen einfügen; liest nichts, und die API lehnt sein Token ab                                                        |
 
 Mandantinnen und Mandanten sehen weder die Einschätzung der KI noch den Verlauf, noch wer in der Kanzlei die Anfrage bearbeitet; diese Daten liegen in Tabellen, die nur die Kanzlei lesen darf. Fälschen können sie den KI-Vorschlag ebenso wenig: Triagen fügt nur `ki_dienst` ein, und nach einer Entscheidung niemand mehr. Zwei solche Lücken hat das Review während des Baus gefunden und geschlossen; sie stehen im [Review-Protokoll](docs/review-protokoll.md). In der Demo bildet der Speicher im Browser dieselben Regeln nach.
 
