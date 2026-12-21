@@ -208,7 +208,7 @@ export function anfragenRoutes(deps: AppDeps) {
       if (!sicht || !row) return nichtGefunden(c);
       return c.json(await detailVon(c.var.store, row, sicht));
     })
-    .post('/anfragen/:id/oeffnen', allow('anfrage:lesen:alle'), async (c) => {
+    .post('/anfragen/:id/oeffnen', allow('anfrage:oeffnen'), async (c) => {
       const id = c.req.param('id');
       const row = UUID.test(id) ? await c.var.store.anfragen.oeffnen(id, c.var.user.id) : null;
       if (!row) return nichtGefunden(c);

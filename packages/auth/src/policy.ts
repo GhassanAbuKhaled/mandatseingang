@@ -8,6 +8,8 @@ export const policy = definePolicy({
   'anfrage:erstellen': ['mandant'],
   'anfrage:lesen:eigene': ['mandant'],
   'anfrage:lesen:alle': sachbearbeitung,
+  // Öffnen setzt `neu → in_pruefung` und schreibt den Verlauf: ein Schreibzugriff, deshalb eigene Aktion.
+  'anfrage:oeffnen': sachbearbeitung,
   'triage:lesen': sachbearbeitung,
   'triage:neu_starten': sachbearbeitung,
   'entscheidung:treffen': sachbearbeitung,

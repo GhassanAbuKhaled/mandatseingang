@@ -317,7 +317,8 @@ export function createMemoryStore(options: MemoryStoreOptions = {}) {
           return zeile(row);
         },
         async oeffnen(id, personId) {
-          if (!kanzlei || personId !== user.id) throw verboten('Anfrage öffnen');
+          if (!can(user, 'anfrage:oeffnen') || personId !== user.id)
+            throw verboten('Anfrage öffnen');
           const a = finde(id);
           if (!a) return null;
           let geaendert = false;

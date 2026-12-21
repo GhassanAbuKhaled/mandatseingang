@@ -343,7 +343,8 @@ export function createSupabaseStores(opts: SupabaseOptions): StoreFactory {
           return toAnfrage(row);
         },
         async oeffnen(id, personId) {
-          if (!kanzlei || personId !== user.id) throw verboten('Anfrage öffnen');
+          if (!can(user, 'anfrage:oeffnen') || personId !== user.id)
+            throw verboten('Anfrage öffnen');
           if (!UUID.test(id)) return null;
           const rows = await ergebnis<{ id: string }[]>(
             db.rpc('anfrage_oeffnen', { p_id: id }).select('id'),

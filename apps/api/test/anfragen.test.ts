@@ -1,4 +1,5 @@
 import { MockProvider, ProviderError, type AiProvider, type Retriever } from '@plattform/ai';
+import { can } from '@plattform/auth';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockRegeln } from '../src/domain/mock-regeln.ts';
 import { DEMO_STICHTAG } from '../src/domain/stichtag.ts';
@@ -409,6 +410,19 @@ describe('getAnfrage', () => {
 });
 
 describe('openAnfrage', () => {
+  it.each([mara, sven, paula])(
+    '$name: folgt der Rechte-Matrix (anfrage:oeffnen), sonst 403 und der Status bleibt neu',
+    async (user) => {
+      const { app } = await makeTriageApp();
+      const a = await anlegen(app, mara, beispiel('vorabinformation'));
+      const darf = can(user, 'anfrage:oeffnen');
+      const res = await post(app, user, `/anfragen/${a.id}/oeffnen`);
+      expect(res.status).toBe(darf ? 200 : 403);
+      await expectContract(res, 'openAnfrage');
+      expect((await detail(app, sven, a.id)).status).toBe(darf ? 'in_pruefung' : 'neu');
+    },
+  );
+
   it('Sven öffnet: in_pruefung, geoeffnetVon Sven, ein Verlaufseintrag; zweites Öffnen ändert nichts', async () => {
     const { app, uhr } = await makeTriageApp();
     const a = await anlegen(app, mara, beispiel('vorabinformation'));

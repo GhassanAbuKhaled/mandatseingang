@@ -7,6 +7,7 @@ const matrix: Record<Action, readonly Role[]> = {
   'anfrage:erstellen': ['mandant'],
   'anfrage:lesen:eigene': ['mandant'],
   'anfrage:lesen:alle': sach,
+  'anfrage:oeffnen': sach,
   'triage:lesen': sach,
   'triage:neu_starten': sach,
   'entscheidung:treffen': sach,
@@ -22,10 +23,10 @@ const rows = ROLES.flatMap((role) =>
 );
 
 describe('Mandatseingang policy', () => {
-  it('has exactly the 9 actions', () => {
+  it('has exactly the 10 actions', () => {
     expect([...policy.actions].sort()).toEqual(Object.keys(matrix).sort());
   });
-  it('covers 27 role × action rows', () => expect(rows).toHaveLength(27));
+  it('covers 30 role × action rows', () => expect(rows).toHaveLength(30));
   it.each(rows)('%s / %s → %s', (role, action, expected) => {
     expect(can({ role }, action)).toBe(expected);
   });
