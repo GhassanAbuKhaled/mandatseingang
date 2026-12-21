@@ -1,0 +1,5 @@
+# Geprüfte Fehlalarme von gitleaks (keine echten Zugangsdaten). Format: Commit:Datei:Regel:Zeile.
+# Testwert, mit dem test/check-bundle.test.ts prüft, dass der Bundle-Scan einen geheimen Schlüssel findet.
+98950dce25547f02bf5c3e0718c517ac71fb95cf:test/check-bundle.test.ts:generic-api-key:87
+# Passwort einer Selbstregistrierung, die der Integrationstest abgelehnt sehen will (signup_disabled).
+226dc5bd1b4b8c9a4fd3f2e21a0dd0ad644d3258:apps/api/test/integration/api-supabase.int.test.ts:generic-api-key:92
