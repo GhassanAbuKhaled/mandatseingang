@@ -988,7 +988,7 @@ export const spec = {
         "required": [
           "id",
           "nummer",
-          "betreff",
+          "titel",
           "status",
           "erstelltAm"
         ],
@@ -1001,7 +1001,7 @@ export const spec = {
             "type": "string",
             "pattern": "^A-\\d{4}-\\d{4}$"
           },
-          "betreff": {
+          "titel": {
             "type": "string"
           },
           "status": {

@@ -372,7 +372,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             nummer: string;
-            betreff: string;
+            titel: string;
             status: components["schemas"]["Status"];
             /** Format: date-time */
             erstelltAm: string;

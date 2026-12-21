@@ -603,7 +603,7 @@ components:
         Zeile der Eingangsliste. Die optionalen Kanzlei-Felder (`mandant`, `rechtsgebiet`,
         `dringlichkeit`, `kiStatus`, `fristen`, `geoeffnetVon`, `zugewiesenAn`) fehlen in der
         Ansicht der Mandant:in.
-      required: [id, nummer, betreff, status, erstelltAm]
+      required: [id, nummer, titel, status, erstelltAm]
       properties:
         id:
           type: string
@@ -611,7 +611,7 @@ components:
         nummer:
           type: string
           pattern: '^A-\d{4}-\d{4}$'
-        betreff:
+        titel:
           type: string
         status:
           $ref: '#/components/schemas/Status'
