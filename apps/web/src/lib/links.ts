@@ -13,7 +13,7 @@ export const LINKS: {
   reviewProtokoll: string;
   triageTests: string;
   cvMatcher: string;
-  /** Demo-Pull-Request der Vertragsprüfung (benennt ein Feld um, CI wird rot); `null` bis veröffentlicht. */
+  /** Demo-Pull-Request der Vertragsprüfung (benennt ein Feld um, CI wird rot; wird nie zusammengeführt); `null` zeigt nur Text. */
   vertragsPr: string | null;
 } = {
   vorlageRepo: 'https://github.com/GhassanAbuKhaled/prototyp-starter',
@@ -25,5 +25,5 @@ export const LINKS: {
   reviewProtokoll: datei('docs/review-protokoll.md'),
   triageTests: datei('apps/api/test/domain/triage.test.ts'),
   cvMatcher: 'https://github.com/GhassanAbuKhaled/cv-job-matcher',
-  vertragsPr: null,
+  vertragsPr: 'https://github.com/GhassanAbuKhaled/mandatseingang/pull/1',
 };

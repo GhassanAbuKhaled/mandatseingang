@@ -299,14 +299,14 @@ describe('Eingang (Bildschirm 1)', () => {
       'href',
       `/anfrage/${await idVon(backend, 'Vorabinformation erhalten – Zuschlag an Mitbewerber')}`,
     );
-    // Solange der Demo-Pull-Request nicht veröffentlicht ist: kein Link, nur der Text.
-    expect(within(tour).queryByRole('link', { name: /Pull Request/ })).not.toBeInTheDocument();
+    // Der Demo-Pull-Request ist veröffentlicht: Link in neuem Tab, kein Platzhalter mehr.
+    const pr = within(tour).getByRole('link', { name: /Pull Request auf GitHub/ });
+    expect(pr).toHaveAttribute('href', 'https://github.com/GhassanAbuKhaled/mandatseingang/pull/1');
+    expect(pr).toHaveAttribute('target', '_blank');
     expect(
       within(tour).getByText('Ein Pull Request benennt ein Feld um, und die CI wird rot.'),
     ).toBeInTheDocument();
-    expect(
-      within(tour).getByText('Der Link folgt, sobald er veröffentlicht ist.'),
-    ).toBeInTheDocument();
+    expect(within(tour).queryByText(/Der Link folgt/)).not.toBeInTheDocument();
   });
 
   it('„Als Mandantin ansehen“ wechselt die Rolle und öffnet das Portal', async () => {

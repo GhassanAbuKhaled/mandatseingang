@@ -39,8 +39,11 @@ describe('Über diese Demo (/ueber)', () => {
     ]) {
       expect(hrefs).toContain(url);
     }
-    expect(LINKS.vertragsPr).toBeNull();
-    expect(screen.queryByRole('link', { name: /Pull Request ansehen/ })).not.toBeInTheDocument();
+    expect(LINKS.vertragsPr).toBe('https://github.com/GhassanAbuKhaled/mandatseingang/pull/1');
+    expect(screen.getByRole('link', { name: /Pull Request ansehen/ })).toHaveAttribute(
+      'href',
+      'https://github.com/GhassanAbuKhaled/mandatseingang/pull/1',
+    );
     expect(hrefs.filter((h) => h === '#' || h === '')).toEqual([]);
   });
 

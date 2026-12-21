@@ -15,7 +15,7 @@ Ein Prototyp für den Posteingang einer Kanzlei: Mandantinnen und Mandanten schi
 1. **Rolle wechseln:** oben rechts. Jede Rolle sieht nur, was sie sehen darf.
 2. **Anfrage stellen:** in der Rolle „Mandantin“ ein Anliegen im Freitext senden. Die Triage läuft sofort.
 3. **KI-Vorschlag prüfen:** Zitate und Quellen ansehen, dann annehmen, korrigieren oder ablehnen.
-4. **Vertragsprüfung ansehen:** Ein Pull Request benennt ein Feld um, und die CI wird rot. Der Link folgt, sobald er veröffentlicht ist.
+4. **Vertragsprüfung ansehen:** Ein Pull Request benennt ein Feld um, und die CI wird rot: [Pull Request #1](https://github.com/GhassanAbuKhaled/mandatseingang/pull/1).
 
 ## Was die Demo zeigt
 
@@ -58,7 +58,7 @@ Mandantinnen und Mandanten sehen weder die Einschätzung der KI noch den Verlauf
 
 Die Schnittstelle zwischen Web-App und API steht in einer Datei, [`openapi.yaml`](packages/contract/openapi.yaml). Daraus entstehen die TypeScript-Typen. Jede Route steht im Vertrag, und zu jeder Operation prüft ein Test die Antworten gegen den Vertrag. Bei jedem Pull Request vergleicht der CI-Job `contract` den Vertrag mit oasdiff gegen den Ziel-Branch und stoppt, wenn eine bestehende Schnittstelle bricht ([ADR 0002](docs/adr/0002-vertrag-zuerst.md)).
 
-Zur Probe benennt ein Pull Request in den Zeilen der Eingangsliste das Pflichtfeld `betreff` in `titel` um, ändert sonst nur die erzeugten Typen, und die CI wird rot. Der Link folgt, sobald er veröffentlicht ist. Lokal meldet `npm run contract:check -- main` für diese Änderung:
+Zur Probe benennt ein Pull Request in den Zeilen der Eingangsliste das Pflichtfeld `betreff` in `titel` um, ändert sonst nur die erzeugten Typen, und die CI wird rot ([Pull Request #1](https://github.com/GhassanAbuKhaled/mandatseingang/pull/1), wird nie zusammengeführt): nicht nur oasdiff im Job `contract`, auch die Typen im Job `check` und die Vertragsprüfung der Antworten im Job `integration`. Lokal meldet `npm run contract:check -- main` für diese Änderung:
 
 ```text
 1 changes: 1 error, 0 warning, 0 info
